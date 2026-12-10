@@ -1,0 +1,12 @@
+# Ambiente virtuale e cache Python
+.venv/
+__pycache__/
+
+# Database generato da scan_bitget.py
+*.db
+
+# Profilo del browser usato da enrich_bitget.py (contiene i cookie di sessione)
+browser_profile/
+
+# Credenziali locali (API key)
+config.json

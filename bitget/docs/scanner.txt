@@ -1,0 +1,392 @@
+voglio fare un sistema per investire nelle cripto analizzando i valori dei grafici ad 1d , 1h
+l'idea di base è codificare la time serie dei valori open/close/hi/low e volume come una immagine che racchiude tutto, suggeriscimi
+delle alternative. considera che la serie di immagini ( il numero è un var di ingesso) deve essere normalizzata
+e che sarà poi data in pasto ad una rete neurale che ne dovrà calcolare la probabilita di avere un guadagno la candela dopo
+date le forme delle precedenti. cerca in rete roba simile e quanto è efficace
+
+
+-------------
+
+
+Ho raccolto la letteratura rilevante e dato un'occhiata al repo (hai già bitget/v3/market_api.py:candles/historyCandles e il WS candle1W, quindi i dati OHLCV li puoi già scaricare/stremare). Ecco l'analisi completa.
+
+1. Formula il problema in modo rigoroso (prima di tutto)
+Prima della codifica, la definizione del target è ciò che decide il 90% del risultato:
+
+𝑦
+𝑡
+=
+1
+ ⁣
+[
+𝐶
+𝑡
++
+1
+−
+𝐶
+𝑡
+𝐶
+𝑡
+>
+𝜏
+]
+y
+t
+​
+ =1[
+C
+t
+​
+
+C
+t+1
+​
+ −C
+t
+​
+
+​
+ >τ]
+
+Con
+𝜏
+=
+0
+τ=0 ottieni
+𝑃
+(
+rialzo
+)
+P(rialzo) ≈ 50% quasi sempre, e in crypto con fee/slippage realistici (2×taker fee ≈ 0.1–0.2%) il tuo edge sparisce.
+Meglio:
+𝜏
+τ = soglia netta dei costi, oppure target a 3 classi, oppure predire il return normalizzato (regressione) e trasformarlo in probabilità.
+1h è quasi tutto rumore/microstruttura; 1d ha più rapporti segnale/rumore ma pochissimi campioni (~365/anno/coppia). Con 3 anni e 20 coppie hai ~22k candele giornaliere: ancora poco per deep learning → conviene raggruppare molte coppie in un unico dataset (multi-asset), non addestrare per singola coin.
+2. L'idea "grafico → immagine": cosa dice la letteratura (e quanto è efficace)
+La tua intuizione non è nuova ed è ben studiata. Riepilogo delle fonti più pertinenti:
+
+Lavoro	Cosa fa	Risultato / efficacia
+Jiang, Kelly, Xiu — "(Re-)Imag(in)ing Price Trends", Journal of Finance, 2023 (PDF Yale, SSRN 3756587, doi 10.1111/jofi.13268)	CNN su immagini di prezzo (non candele "belle": matrici di rendimenti normalizzati come heatmap, multi-canale: volume, medie mobili, ecc.), finestra ~45 giorni, predizione a 5–20 giorni	Il riferimento più solido: segnale OOS robusto, portafogli long-short decile con Sharpe elevati. Il valore viene da reversal/momentum, non da magia. Prova che l'approccio "chart-as-image" funziona se l'encoding è ingegnerizzato
+Haggett — "Visual Chart Representations for Cryptocurrency Regime Prediction", arXiv 2605.00875 (2026)	Confronta candele grezze vs Gramian Angular Field vs GAF multi-canale, 5 configurazioni, CNN/ResNet18/EfficientNet/ViT, BTC/ETH/S&P, 2018–2024	Una CNN semplice a 4 layer su candele grezze fa 0.892 AUC-ROC, batte i modelli pre-addestrati grandi. Rappresentazioni semplici > complesse; transfer learning +4–16%. ⚠️ È classificazione di regime, task più facile della direzione della prossima candela
+Duong et al. — "Market Strength Prediction with CNNs on Candlestick Chart Images", arXiv 2501.12239 (2025)	CNN su immagini di candele pure, + pattern rilevati con YOLOv8, su stock/crypto/forex	Accuratezza ~0.70, sotto i modelli time-series; i pattern candlestick "hard-coded" non aggiungono nulla rispetto alle immagini grezze. Conclusione: dal puro "shape" visivo si estrae poco
+Zhang, Zohren, Roberts — DeepLOB, IEEE TSP 2019, arXiv 1808.03668	CNN+LSTM sui dati numerici grezzi del limit order book	Accuratezza OOS molto alta e stabile, generalizza ad altri strumenti. È qui che le CNN in finanza rendono davvero — ma su microstruttura, non su candele disegnate
+Wang & Oates (2015) — GAF / MTF / imaging time series	Trasforma serie in immagini (Gramian Angular Field, Markov Transition Field, tiled CNN)	Buoni risultati su benchmark UCR (segnale forte); su finanza il segnale è molto più debole
+Financial Innovation 2020 — "Encoding candlesticks as images…" (doi)	Candele codificate come immagini per classificazione di pattern	Risultati decenti sui pattern noti, generalizzazione discutibile
+Verdetto sull'efficacia
+La direzione della prossima candela in crypto: AUC tipicamente 0.52–0.60 (1d), spesso ~0.50–0.53 a 1h → edge reale ma piccolo, spesso mangiato dai costi.
+Numeri apparentemente alti (0.89) si riferiscono a regime classification, non a "guadagno sì/no".
+L'approccio immagine funziona meglio quando l'encoding è una matrice di rendimenti normalizzati multi-canale (Jiang et al.), non quando è un disegno di candele con colori/assi.
+3. Alternative di codifica (menù completo)
+A) Codifica "immagine" (tensore 2D/3D) — alternative ai candlestick
+Return-matrix heatmap (stile Jiang/Kelly/Xiu) ← la più promettente. Griglia lookback × orizzonte con rendimenti normalizzati; canali extra = volume, volatilità, indicatori.
+Gramian Angular Field (GASF/GADF) — codifica le correlazioni temporali in una matrice
+𝑁
+×
+𝑁
+N×N;
+[
+−
+1
+,
+1
+]
+[−1,1] per costruzione → già normalizzata. ⚠️
+𝑂
+(
+𝑁
+2
+)
+O(N
+2
+ ): per
+𝑁
+=
+100
+N=100 hai 10k pixel.
+Markov Transition Field (MTF) — matrice di probabilità di transizione tra bin di quantili (è, in un certo senso, il cugino "2D" della tua idea di lettere).
+Recurrence Plot / recurrence matrix —
+𝑅
+(
+𝑖
+,
+𝑗
+)
+=
+𝛩
+(
+𝜀
+−
+∥
+𝑥
+⃗
+𝑖
+−
+𝑥
+⃗
+𝑗
+∥
+)
+R(i,j)=Θ(ε−∥
+x
+
+i
+​
+ −
+x
+
+j
+​
+ ∥); ottima per dati brevi e non stazionari.
+STFT / scalogramma wavelet (CWT) — spettrogramma tempo-frequenza.
+Multi-canale: un canale per timeframe (1h, 4h, 1d) o per indicatore → la rete impara la fusione da sola.
+Libreria pronta: pyts (pyts.image.GramianAngularField, MarkovTransitionField, RecurrencePlot).
+
+B) Codifica nativa sequenziale (spesso migliore e più economica)
+1D-CNN / TCN direttamente su OHLCV (nessuna perdita da rasterizzazione).
+LSTM/GRU, Transformer (vedi Momentum Transformer, arXiv 2112.08534).
+Multi-timeframe: un encoder per TF + fusione (concat / cross-attention) → è esattamente il tuo obiettivo "analizzare le serie separate e correlate".
+N-BEATS / TFT per serie finanziarie.
+C) Via "feature engineering + alberi" (baseline obbligatoria)
+Feature: rendimenti a vari orizzonti, ATR, RSI, volume z-score, distanza da medie, skew/kurt, feature multi-TF → LightGBM/XGBoost.
+Regola d'oro: questa baseline va battuta, altrimenti la CNN non aggiunge valore. Nella pratica batte spesso le CNN su OHLCV.
+D) Via simbolica/discreta (la tua idea di lettere + alternative consolidate)
+SAX (Symbolic Aggregate approXimation) — è la versione "giusta" della tua idea: z-normalizzazione per finestra + breakpoint da quantili gaussiani (bin equiprobabili) + riduzione PAA. Poi n-gram / motif discovery / HMM (Lin et al., 2007; SAX-VSM).
+VQ-VAE / vector quantization: impara da sé l'alfabeto ottimale invece di fissarlo a mano.
+Tokenization + Transformer: candela → token, poi modello linguistico sui token.
+4. Normalizzazione: il punto critico (e dove si sbaglia)
+Normalizza per-finestra, non globalmente, altrimenti il modello impara i livelli di prezzo (non stazionari). Opzioni: z-score dentro la finestra, min-max, log-return, scaling per ATR/volatilità.
+Volume: ha coda pesante e non è limitato → log(volume) e poi z-score rolling. Un clamp
+±
+𝑅
+±R sul volume non ha senso.
+Causalità: ogni statistica di normalizzazione deve usare solo il passato (niente look-ahead). Questo è il bug #1 nei progetti come il tuo.
+Immagini: risoluzione fissa, niente assi/label/griglie/colormap variabile, stessa scala Y tra campioni. Colori = canali, non decorazione.
+Cross-sectional normalization: a parità di timestamp, normalizza le feature tra tutte le coin (rank/z-score sull'universo). È ciò che rende comparabili le "forme" e aumenta molto i campioni utili.
+Nota: normalizzare per-finestra distrugge le info di livello/gap → se ti servono (es. gap di apertura), mettile in un canale separato.
+5. Pipeline consigliata
+
+Ordine di esecuzione pratico:
+
+Baseline LightGBM su feature → AUC di riferimento.
+1D-CNN/TCN su OHLCV multi-TF (di solito già batte l'immagine).
+Versione immagine (return-matrix multi-canale + GAF) → confronta AUC; tieni solo se aggiunge.
+SAX/lettere come canale interpretabile a parte.
+6. Difetti e trappole del tuo sistema (anche quelli che uccidono i backtest)
+Look-ahead / leakage: normalizzazione globale, scaler fittato su tutto il dataset, split casuale → AUC gonfiata e inutile. Usa purged/embargoed walk-forward CV (López de Prado).
+Autocorrelazione e label overlapping: candele consecutive condividono informazione → campioni non indipendenti.
+Non-stazionarietà / regime shift: un modello addestrato nel bull 2021 crolla nel bear 2022. Serve retraining rolling + feature robuste.
+Costi di transazione: un edge di 0.3% a 1h viene annullato da ~0.2% di round-trip. Backtest sempre netto.
+Squilibrio di classi e metrica sbagliata: non usare accuracy; usa AUC, log-loss, calibrazione, precision@k, e verifica che
+𝑃
+(
+up
+)
+P(up) sia calibrata (Platt/isotonic).
+Multiple testing: provando 100 varianti di encoding/rete, qualcuna sembrerà profittevole per caso. Correggi (Bonferroni/FDR) e valida su periodo hold-out mai visto.
+Il tuo encoding lettere butta informazione: 5 lettere = ~
+5
+log
+⁡
+2
+𝑁
+5log
+2
+​
+ N bit per candela. Con
+𝑁
+=
+10
+N=10 sono ~16 bit, ma OHLC sono fortemente correlati (
+𝐻
+≥
+max
+⁡
+(
+𝑂
+,
+𝐶
+)
+H≥max(O,C),
+𝐿
+≤
+min
+⁡
+(
+𝑂
+,
+𝐶
+)
+L≤min(O,C)) → gran parte dell'alfabeto è ridondante/vuoto.
+Esplosione dei pattern: l'alfabeto di parole a 5 lettere su
+𝑁
+N simboli ha
+𝑁
+5
+N
+5
+  combinazioni (con
+𝑁
+=
+10
+N=10 → 100k). I conteggi n-gram degenerano; servono pruning e test di significatività contro la base rate.
+Allineamento multi-TF: 1h e 1d hanno timestamp diversi e lunghezze diverse → serve ri-allineamento/aggregazione esplicita, altrimenti confronti mele con pere.
+Perdita dalla rasterizzazione: comprimi 5 numeri in pixel e poi chiedi alla CNN di re-imparare la geometria che potevi darle direttamente → la 1D-CNN sui numeri raw è often paritetica o migliore e più economica.
+Bias di sopravvivenza: analizzare solo coin ancora quotate gonfia i risultati.
+Rischio operativo crypto: liquidità, funding, delisting, rischio exchange.
+7. Analisi specifica della tua codifica a lettere (seconda parte del file)
+
+La formula è sbagliata (due errori):
+
+il segno: dopo il clamp di
+𝑣
+∈
+[
+−
+𝑅
+,
+𝑅
+]
+v∈[−R,R] va +R, non -R (altrimenti
+𝑣
+=
+−
+𝑅
+→
+−
+2
+𝑅
+/
+2
+𝑅
+=
+−
+1
+v=−R→−2R/2R=−1);
+la divisione: si deve moltiplicare per N, non dividere.
+Corretta:
+
+𝑋
+=
+⌊
+clamp
+⁡
+(
+𝑣
+,
+−
+𝑅
+,
+𝑅
+)
++
+𝑅
+2
+𝑅
+⋅
+𝑁
+⌋
+,
+𝑋
+∈
+{
+0
+,
+…
+,
+𝑁
+−
+1
+}
+X=⌊
+2R
+clamp(v,−R,R)+R
+​
+ ⋅N⌋,X∈{0,…,N−1}
+
+poi con
+clip
+(
+𝑋
+,
+0
+,
+𝑁
+−
+1
+)
+clip(X,0,N−1) per gestire
+𝑣
+=
++
+𝑅
+v=+R (che darebbe
+𝑁
+N).
+
+Altri difetti del metodo a lettere:
+
+Difetto	Perché	Fix
+Bin uniformi	I rendimenti sono a coda pesante/curtosi alta → con bin uniformi quasi tutto finisce nei bin centrali, alfabeto povero	Bin equiprobabili (quantili), come fa SAX
+Nessuna z-normalizzazione per finestra	La stessa "lettera" indica cose diverse in regimi di volatilità diversi	z-score per finestra prima di discretizzare (cuore di SAX)
+Volume con ±R	Il volume non è limitato né simmetrico	log(volume) → z-score rolling → poi discretizza
+OHLC ridondanti
+𝐻
+≥
+max
+⁡
+(
+𝑂
+,
+𝐶
+)
+H≥max(O,C),
+𝐿
+≤
+min
+⁡
+(
+𝑂
+,
+𝐶
+)
+L≤min(O,C): 5 lettere non sono indipendenti	Codifica derivate: corpo
+(
+𝐶
+−
+𝑂
+)
+/
+(
+𝐻
+−
+𝐿
+)
+(C−O)/(H−L), upper/lower shadow, direzione → ~3 numeri più informativi
+R fisso	Va tematizzato sulla volatilità
+𝑅
+R proporzionale ad ATR/σ rolling
+Motif senza validazione	Con 100k pattern trovi "schemi" casuali	Test di significatività vs base rate + FDR + OOS rigoroso
+TF multipli non allineati	lunghezze/timestamp diversi	ri-allineamento esplicito o encoder separati per TF
+Verdetto: l'idea a lettere è legittima — è essenzialmente SAX + n-gram — ed è ottima come canale interpretabile (dizionario di motivi + regole leggibili). Ma da sola butta via informazione e, se non la z-normalizzi e non usi bin equiprobabili, è strettamente peggiore di SAX. Il valore pratico sta nell'usarla come feature aggiuntiva accanto a feature numeriche e a un encoder neurale, non come unica rappresentazione.
+
+8. Riassunto operativo
+Approccio	Segnale atteso	Costo	Verdetto
+Candele disegnate → CNN	basso (~0.55–0.70 acc)	medio	⚠️ funziona ma delude vs time-series
+Return-matrix multi-canale → CNN (Jiang et al.)	migliore	medio	✅ il modo giusto di fare "immagini"
+GAF / MTF / RP	medio	alto (
+𝑂
+(
+𝑁
+2
+)
+O(N
+2
+ ))	🟡 utile come canale, non da solo
+1D-CNN/TCN su OHLCV multi-TF	buono	basso	✅ default consigliato
+LightGBM su feature	buono	molto basso	✅ baseline da battere
+Lettere / SAX + n-gram	basso	basso	🟡 canale interpretabile, non la spina dorsale
+DeepLOB-style su LOB	alto	alto (serve book data)	✅ se hai dati di microstruttura
+In sintesi: la tua idea "grafico come immagine" è supportata dalla ricerca, ma le versioni che funzionano davvero (Jiang/Kelly/Xiu) usano matrici di rendimenti normalizzati multi-canale, non disegni di candele; i lavori con candele "pittoriche" danno risultati modesti (~0.70) e inferiori ai modelli time-series. La normalizzazione causale e per-finestra è il fattore più importante; i killer reali sono leakage, costi di transazione e non-stazionarietà. Parti da una baseline LightGBM + 1D-CNN multi-timeframe, poi aggiungi i canali immagine (return-matrix + GAF) e tieni solo ciò che migliora l'AUC OOS netta di costi; usa il metodo a lettere (corretto e in versione SAX con bin equiprobabili) come canale interpretabile separato.
+
+Se vuoi, posso approfondire uno di questi punti — es. l'encoding esatto "return-matrix" di Jiang et al., l'implementazione pyts del GAF, o lo schema di validazione walk-forward purged da usare qui nel repo

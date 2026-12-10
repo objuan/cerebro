@@ -207,7 +207,7 @@ class OrderManager:
         return trades
 
     
-    def getTradeHistory(self,symbol)-> List[PositionTrade]:
+    def getTradeHistory(self,symbol, limit=10)-> List[PositionTrade]:
         
         if symbol:
 
@@ -234,7 +234,7 @@ class OrderManager:
 
                 ORDER BY o.symbol ASC, o.id DESC
 
-                LIMIT 10
+                LIMIT {limit}
             """, (symbol,))
 
         else:
@@ -270,13 +270,13 @@ class OrderManager:
 
         return trades
     
-    def getLastTrade(self,symbol)-> PositionTrade:
+    def getLastTrade(self,symbol,limit=10)-> PositionTrade:
         
         df = self.client.get_df(f"""
                 select * from  {self.order_table} 
                 WHERE SYMBOL = '{symbol}' AND status = 'Filled' AND event_type = 'STATUS'
                 order by id desc 
-                LIMIT 10
+                LIMIT {limit}
                 """)
         
         trades = self.rebuild_trades(df)
@@ -286,6 +286,25 @@ class OrderManager:
             return trades[-1]
         else:
             return None
+
+    def getLastTrades(self,symbol,ds_from,ds_to)-> PositionTrade:
+        q = f"""
+                select * from  {self.order_table} 
+                WHERE SYMBOL = '{symbol}' AND status = 'Filled' AND event_type = 'STATUS'
+                AND timestamp >= '{ds_from}' AND timestamp <= '{ds_to}' 
+                order by id desc 
+              
+                """
+        
+        df = self.client.get_df(q)
+
+        #print(q)
+        #exit(0)
+        
+        trades = self.rebuild_trades(df)
+        
+        return trades
+
 
     #########
 

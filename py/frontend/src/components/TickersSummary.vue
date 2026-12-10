@@ -11,7 +11,7 @@
     <button style="flex-grow: 1;" class="btn btn-sm btn-dark" @click="menuOpen = !menuOpen">
              {{sortBy}} ⚙️
     </button>
-    
+
     <div v-if="menuOpen" class="filter-popup">
         <table>
           <tr>
@@ -29,19 +29,19 @@
                 >
                   Gap
                 </button>
-                <button
+                <button  title="Day Volume"
                   :class="{ active: sortBy === 'day_volume' }"
                   @click="sortBy = 'day_volume';menuOpen=false"
                 >
                   V
                 </button>
-                <button
+                <button title="Volume 5min % Rel"
                   :class="{ active: sortBy === 'rel_vol_5m' }"
                   @click="sortBy = 'rel_vol_5m';menuOpen=false"
                 >
                   Vol5
                 </button>
-                <button
+                <button title="Volume 24H % Rel"
                   :class="{ active: sortBy === 'rel_vol_24' }"
                   @click="sortBy = 'rel_vol_24';menuOpen=false"
                 >
@@ -51,14 +51,14 @@
           </tr>
           <tr>
             <td>
-               <button
+               <button title="Volume 1min"
                   :class="{ active: sortBy === 'volume_diff' }"
                   @click="sortBy = 'volume_diff';menuOpen=false"
                 >
                   Last Volume
                 </button>
 
-                 <button
+                 <button  title="Volume 1min USD"
                   :class="{ active: sortBy === 'volume_diff_quote' }"
                   @click="sortBy = 'volume_diff_quote';menuOpen=false"
                 >
@@ -91,7 +91,7 @@
           <tr>
             <td>
               <div style="display:flex; flex-direction:column; gap:4px;">
-                
+
                 <label style="font-size:11px;">
                   Min Volume: {{formatValue(minVolume) }}
                 </label>
@@ -110,12 +110,12 @@
           </tr>
 
         </table>
-       
+
       </div>
   </div>
 
   <header class="py-1 mb-1 border-bottom bg-light">
- 
+
      <div class="items-container">
 
       <div
@@ -132,7 +132,7 @@
                 <td>
                    <div class="fw-bold">
                         <a href="#" class="text-blue-600 hover:underline" @click.prevent="onSymbolClick(item.symbol)">
-                             {{ formatSymbol(item.symbol) }} 
+                             {{ formatSymbol(item.symbol) }}
                             </a>
 
                     </div>
@@ -149,25 +149,27 @@
             <tr style="height : 30%">
               <td class="volume">
                 <span :style="{ color: rankColor(item.summary?.day_volume,{ r: 0, g: 0, b: 0 },{ r: 0,  g: 170, b: 90 }) }">
-                    <div v-if="isBinance(item.symbol)">
+                    <div v-if="isBinance(item.symbol)"
+                      title="Day Volume USD">
                       {{ formatValue(item.report?.day_volume * item.last ) }}
                     </div>
                     <div v-else>
                       {{ formatValue(item.report?.day_volume) }}
                     </div>
                 </span>
-                  
+
               </td>
-              <td class="volume" :style="{ color: item.report?.rel_vol_5m>0 ? 'green' : 'red' }">
+              <td class="volume" :style="{ color: item.report?.rel_vol_5m>0 ? 'green' : 'red' }"
+                title="Volume Rel 5min %">
                   {{item.report?.rel_vol_5m?.toFixed(1)}}%
               </td>
             </tr>
-            
+
            <tr style="height : 30%" v-if="!hasTradeOpen(item.symbol)">
-              <td class="volume" >
+              <td class="volume"  title="Volume 1min">
                   {{formatValue(item.strategy.get(item.symbol,"1m","TRADE")?.volume_diff)}}
               </td>
-              <td class="volume" >
+              <td class="volume" title="Volume 1min USD">
                    {{ ( formatValue( item.strategy.get(item.symbol,"1m","TRADE")?.volume_diff_quote))}}$
               </td>
             </tr>
@@ -230,7 +232,7 @@
             <!-- TOOLTIP -->
             <div class="report" v-if="item.report">
               <div class="title">{{ item.symbol }}</div>
-              
+
                 <div class="row">
                 <div class="label">scan</div>
                 <div class="value" style="font-size: 10px;">{{ item.report.scan }} </div>
@@ -302,10 +304,10 @@
                 <div
                   class="value"
                   :style="{ color: rankColor(item.summary.rel_vol_24) }"
-                > 
+                >
                   {{ item.report.rel_vol_24.toFixed(1) }}%  ({{ item.summary.rel_vol_24.rank }})
                 </div>
-                
+
               </div>
 
               <div class="row">
@@ -322,7 +324,7 @@
                 </div>
               </div>
 
-             
+
 
             </div>
 
@@ -341,7 +343,7 @@
             </button>
 
             <ul class="dropdown-menu dropdown-menu-end">
-  
+
                <li>
                 <a class="dropdown-item"
                   href="#"
@@ -399,7 +401,7 @@
                    Add to day black list
                 </a>
               </li>
-             
+
               <li>
                 <a class="dropdown-item text-danger"
                   href="#"
@@ -484,14 +486,14 @@ function updateTickers()
       const bMissing = !b.secs_from;
 
       if (aMissing !== bMissing) return aMissing - bMissing;
-      
+
       return (b.report?.[sortBy.value] ?? 0) - (a.report?.[sortBy.value] ?? 0);
     });
   }
   else
   {
     sortedTickers.value= [...list]
-       .filter(t => 
+       .filter(t =>
           t.secs_from &&
           (
               (process.env.VUE_APP_MODE =="" && (t.report?.day_volume ?? 0) >= minVolume.value)
@@ -501,27 +503,27 @@ function updateTickers()
       .sort((a, b) => {
         /*
         if (sortBy.value == "trend_perc")
-          return  b.strategy.get(b.symbol,"1m","TRADE")?.trend_perc - 
+          return  b.strategy.get(b.symbol,"1m","TRADE")?.trend_perc -
                   a.strategy.get(a.symbol,"1m","TRADE")?.trend_perc;
         else  if (sortBy.value == "trend_perc_all")
-          return  b.strategy.get(b.symbol,"1m","TRADE")?.trend_perc_all - 
+          return  b.strategy.get(b.symbol,"1m","TRADE")?.trend_perc_all -
                   a.strategy.get(a.symbol,"1m","TRADE")?.trend_perc_all;
         else  if (sortBy.value == "trend_len")
-          return  b.strategy.get(b.symbol,"1m","TRADE")?.trend_len - 
+          return  b.strategy.get(b.symbol,"1m","TRADE")?.trend_len -
                   a.strategy.get(a.symbol,"1m","TRADE")?.trend_len;
         else
         */
          if (sortBy.value == "volume_diff")
-            return  b.strategy.get(b.symbol,"1m","TRADE")?.volume_diff - 
+            return  b.strategy.get(b.symbol,"1m","TRADE")?.volume_diff -
                   a.strategy.get(a.symbol,"1m","TRADE")?.volume_diff;
         else  if (sortBy.value == "volume_diff_quote")
-          return  b.strategy.get(b.symbol,"1m","TRADE")?.volume_diff_quote - 
+          return  b.strategy.get(b.symbol,"1m","TRADE")?.volume_diff_quote -
                   a.strategy.get(a.symbol,"1m","TRADE")?.volume_diff_quote;
         else
           return (b.report?.[sortBy.value] ?? 0) - (a.report?.[sortBy.value] ?? 0);
       });
     }
-      
+
 //});
   }
 
@@ -649,7 +651,7 @@ onMounted( async () => {
   eventBus.on("report-received", onReportReceived);
   eventBus.on("on-start", onStart)
 
-  
+
   timer = setInterval(() => {
     now.value = Date.now()
     try{
@@ -686,7 +688,7 @@ onUnmounted(() => {
 });
 
 watch(minVolume, (newVal, ) => {
-  
+
   staticStore.set('summary.filter.min_volume',newVal)
   //saveProp("event.filter",v)
 }, { deep: true })
@@ -731,18 +733,18 @@ defineExpose({
 
 .volume{
   top: 0px;
- font-family: monospace; 
+ font-family: monospace;
  font-size: 13px;
 }
 
 .items-container {
-   height: calc(100vh - 90px); 
+   height: calc(100vh - 90px);
   overflow-y: auto;
   overflow-x: hidden;   /* ❌ niente scroll orizzontale */
   width: 100%;
   margin-right: 2px;
 
-  
+
   display: flex;
   flex-direction: column;
   justify-content: flex-start;  /* 🔥 allinea in alto */
@@ -837,7 +839,7 @@ defineExpose({
   left: -35px;
   transform: translateX(-50%);
   z-index: 100;
-  
+
   background: #111;
   color: #eee;
   font-size: 11px;
@@ -848,7 +850,7 @@ defineExpose({
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease, transform 0.15s ease;
-  
+
   z-index: 999;
   box-shadow: 0 4px 12px rgba(0,0,0,0.4);
 }
@@ -872,7 +874,7 @@ defineExpose({
 }
 .report-item{
   text-align: start
-  
+
 }
 .report-item.green {
   color: #00e676; /* verde trader style */

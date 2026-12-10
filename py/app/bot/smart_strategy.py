@@ -23,8 +23,8 @@ from telegram import send_telegram_message
 
 #from strategy.order_strategy import *
 class SmartStrategy(Strategy):
-    
-    
+
+
     def __init__(self, manager):
         super().__init__(manager)
         self.position = Position(10000)
@@ -34,8 +34,8 @@ class SmartStrategy(Strategy):
         self.buffers = {}   # {symbol: DataFrame}
         self.last_candle_key = {}  # {symbol: timestamp}
         self.local_df = {}   # {symbol: DataFrame finale}
-        
-        self.localIndicators = []  
+
+        self.localIndicators = []
         self.localPlots=[]
 
         self.sub_timeframe=None
@@ -51,13 +51,13 @@ class SmartStrategy(Strategy):
         self.localIndicators.append(ind)
         ind.client = self.client
         return ind
-    
+
     def addLocalPlot(self,ind : Indicator ,name :str,  color:str,panel: str ='main',source = None, style="Solid",lineWidth=1):
         if not source:
             source = ind.target_cols[0]
         self.localPlots.append({"ind": ind ,"name" : name ,"source" : source, "color" : color, "panel" : panel,"style":style,"lineWidth": lineWidth})
         pass
-    
+
     def get_key(self,timeframe,dt ):
         if timeframe =="1m":
             return dt.minute
@@ -65,7 +65,7 @@ class SmartStrategy(Strategy):
                 # 0 oppure 1
             half = dt.second // 30
             return (dt.minute, half)
-             
+
     def compute_local_df(self,timeframe, symbol:str, dataframe: pd.DataFrame,local_index : int):
 
         row = dataframe.iloc[local_index]
@@ -73,8 +73,8 @@ class SmartStrategy(Strategy):
         datetime = row["datetime"]
         timestamp = row["timestamp"]
 
-     
-        
+
+
         # inizializza strutture
         if symbol not in self.buffers:
             self.buffers[symbol] = []
@@ -98,7 +98,7 @@ class SmartStrategy(Strategy):
         # 🔑 chiusura candela quando secondi == 0
         if key != self.last_candle_key[symbol]:
             self.last_candle_key[symbol]=key
-            
+
             actual = self.buffers[symbol][-1]
             self.buffers[symbol] = self.buffers[symbol][:-1]
 
@@ -138,7 +138,7 @@ class SmartStrategy(Strategy):
 
             try:
 
-                for  ind in self.localIndicators:  
+                for  ind in self.localIndicators:
                    # logger.info(f"{ self.local_df[symbol]}")
                     ind.apply(symbol,  self.local_df[symbol] ,  self.local_df[symbol] , len(self.local_df[symbol])-1)
             except:
@@ -162,7 +162,7 @@ class SmartStrategy(Strategy):
             time_step = base_seconds*1000
 
             #df = self.df(self.timeframe)
-            
+
             o=[]
             for p in  self.localPlots:
                 for col in p["ind"].target_cols:
@@ -179,7 +179,7 @@ class SmartStrategy(Strategy):
                         #])
                         expanded_rows = []
 
-                        
+
                         for symbol,df in self.local_df.items():
                         #logger.info(f"process {col}")
                             try:
@@ -191,9 +191,9 @@ class SmartStrategy(Strategy):
                                         "timestamp": "time"
                                     })
                                 )
-                            
-                                
-                                # espando 
+
+
+                                # espando
                                 #expanded_rows = []
 
                             #  print(steps,time_step,df_data)
@@ -208,17 +208,17 @@ class SmartStrategy(Strategy):
                                         })
                             except:
                                 logger.error("Bad indicator "+ col)
-                            
-                        df_data = pd.DataFrame(expanded_rows)            
+
+                        df_data = pd.DataFrame(expanded_rows)
                         df_data.to_csv("df_data.csv", index=False)
 
                         #print(df_data.head(30))
                         d["data"] = df_data.to_dict(orient="records")
-                            
+
                         o.append(d)
 
             return o
-    
+
 
     # ################
 
@@ -233,7 +233,7 @@ class SmartStrategy(Strategy):
     async def add_marker(self, symbol,type, label,desc,color,shape="small_square", position ="atPriceTop",
                     _timeframe=None, sourceField = "close", value=None,timestamp=None,ring="news",sendEvent=True):
         timeframe = self.timeframe if _timeframe==None else _timeframe
-        
+
         #logger.info(f"self.trade_index {self.trade_index}")
         candle =  self.trade_dataframe.loc[self.trade_index_global]
         if not timestamp:
@@ -259,13 +259,13 @@ class SmartStrategy(Strategy):
                 shape,
                 position
             ]
-        if not self.bootstrapMode and sendEvent:    
+        if not self.bootstrapMode and sendEvent:
             await self.send_event(symbol, label, desc,desc,color=color, ring=ring)
 
         #logger.info(f"marker_map {self.marker_map}")
 
        # self.marker_map["symbol"].append({"type":"buy", "symbol" : symbol, "ts": int(timestamp), "value": price, "desc": label})
-     
+
 
     async def live_markers(self,symbol,timeframe,from_ts,to_ts):
         if not timeframe:
@@ -285,7 +285,7 @@ class SmartStrategy(Strategy):
         else:
             #logger.info(f"live_markers since:{since}\n{df}")
             return df.to_dict(orient="records")
-       
+
     def live_legend(self,symbol,timeframe,from_ts,to_ts):
         if not timeframe:
             timeframe = self.timeframe
@@ -313,7 +313,7 @@ class SmartStrategy(Strategy):
             arr.append(d)
          #logger.info(f"live_markers since:{since}\n{df}")
         return arr
-    
+
     def get_df_windows(self,source_df,from_ts,to_ts):
         if from_ts or to_ts:
             df = source_df
@@ -329,9 +329,9 @@ class SmartStrategy(Strategy):
         df = df.replace([np.inf, -np.inf], np.nan)
         df.dropna()
         return df
-        
+
     async def live_indicators(self,symbol,timeframe,from_ts,to_ts):
-     
+
         if not timeframe:
             timeframe = self.timeframe
 
@@ -352,21 +352,21 @@ class SmartStrategy(Strategy):
         #df.dropna()
         df = self.get_df_windows(self.df(timeframe,symbol),from_ts,to_ts)
 
-        
+
         if df.empty:
-            return{"strategy": __name__ 
+            return{"strategy": __name__
                    ,"legends" : []
                    ,"markers": await self.live_markers(symbol,timeframe,from_ts,to_ts)}
-        
+
         #logger.info(f"out \n{df}")
         o = {"strategy": __name__ ,
-             "markers": await self.live_markers(symbol,timeframe,from_ts,to_ts), 
-             "legends": self.live_legend(symbol,timeframe,from_ts,to_ts), 
+             "markers": await self.live_markers(symbol,timeframe,from_ts,to_ts),
+             "legends": self.live_legend(symbol,timeframe,from_ts,to_ts),
              "list" : []}
 
         #logger.info(f"process1 {self.plots}")
 
-        #logger.info(f"live_indicators {symbol} {timeframe} from_ts:{from_ts} to_ts:{to_ts} {self} \n{df}") 
+        #logger.info(f"live_indicators {symbol} {timeframe} from_ts:{from_ts} to_ts:{to_ts} {self} \n{df}")
 
         for p in  self.plots:
             for col in p["ind"].target_cols:
@@ -380,11 +380,11 @@ class SmartStrategy(Strategy):
                     if symbol:
                             df_data = df_data[["time","value"]]
                     d["data"] = df_data.to_dict(orient="records")
-                        
+
                     o["list"].append(d)
 
         return o
-    
+
     #######
     # style in ['Solid','Dotted','Dashed','LargeDashed','SparseDotted']
     def add_plot(self,ind : Indicator ,name :str,  color:str,panel: str ='main',source = None, style="Solid",lineWidth=1):
@@ -392,7 +392,7 @@ class SmartStrategy(Strategy):
             source = ind.target_cols[0]
         self.plots.append({"ind": ind ,"name" : name ,"source" : source, "color" : color, "panel" : panel,"style":style,"lineWidth": lineWidth})
         pass
-    
+
     def add_legend(self, ind:Indicator, source:str,label:str, color:str):
         self.legend.append( {"ind": ind ,"source" : source ,"label" : label, "color" : color})
         pass
@@ -405,7 +405,7 @@ class SmartStrategy(Strategy):
             return self._meta[symbol]
         else:
             return self._meta
-        
+
     def get_df_meta(self):
         return pd.DataFrame.from_dict(self._meta , orient="index")
 
@@ -418,8 +418,8 @@ class SmartStrategy(Strategy):
         return self._meta[symbol].get(fieldName,default)
 
     def del_meta(self,symbol,fieldName):
-        if not symbol in self._meta: return 
-        if fieldName in self._meta[symbol]: 
+        if not symbol in self._meta: return
+        if fieldName in self._meta[symbol]:
             del self._meta[symbol][fieldName]
 
     def set_meta(self,symbol,meta: dict):
@@ -432,8 +432,8 @@ class SmartStrategy(Strategy):
     async def set_property(self,symbol ,  value ):
         if self.backtestMode : return
 
-        if not symbol in self.propMap:  
-            self.propMap[symbol] = {}    
+        if not symbol in self.propMap:
+            self.propMap[symbol] = {}
         self.propMap[symbol].update(value)
 
         if not self.backtestMode and not self.bootstrapMode:
@@ -444,7 +444,7 @@ class SmartStrategy(Strategy):
             pass
             #self.add_marker(symbol,"SPOT",name,"#060806","square",position ="atPriceTop")
 
-    async def sync_properties(self):   
+    async def sync_properties(self):
         logger.info(f"sync_properties {self.propMap}")
         for symbol in self.propMap:
              await self.client.send_strategy_prop("TRADE", symbol,self.timeframe,self.propMap[symbol])
@@ -455,7 +455,7 @@ class SmartStrategy(Strategy):
         await self.client.send_strategy_trade("strategy-trade",symbol,self.timeframe,
                  {"type":type,"price_op":side,"quantity": quantity
                   ,"price": price,"take_profit": tp,"stop_loss":sl,"desc": desc})
-       
+
     async def send_trade_bracket(self, symbol:str,datetime,side:str, quantity:str, price, tp, sl,  desc:str):
         if self.backtestMode: return
 
@@ -466,66 +466,66 @@ class SmartStrategy(Strategy):
 
     '''
     def getSlot(self,symbol):
-        if self.slot_count<=0:  
+        if self.slot_count<=0:
             return False
         else:
             return True
 
     def takeSlot(self,symbol):
-        logger.info(f"takeSlot {symbol} slot_count before {self.slot_count}")   
+        logger.info(f"takeSlot {symbol} slot_count before {self.slot_count}")
         self.slot_count-=1
-        
-        
+
+
     def freeSlot(self,symbol):
-        if self.hasCurrentTrade(symbol):    
+        if self.hasCurrentTrade(symbol):
             self.slot_count+=1
             self.set_property("","",{"slot_count":self.slot_count })
-    ''' 
+    '''
 
     async def on_live_trade_event(self,type, trade:PositionTrade):
         if type =="POSITION_TRADE":
-            
+
             #if not trade.isClosed():
             #    self.takeSlot(trade.symbol)
             #    #await self.set_property("","",{"slot_count":self.slot_count })
 
-            self.set_meta( trade.symbol, {"last_trade":trade})   
+            self.set_meta( trade.symbol, {"last_trade":trade})
             #trade = Trade.from_dict(data)
             logger.info(f"TRADE EVENT {trade.to_dict()}  ")
 
     def tp_enabled(self,symbol):
         return self.props.get(f"strategy.{symbol}.tp",True)
-       
+
     def sl_enabled(self,symbol):
         return self.props.get(f"strategy.{symbol}.sl",True)
-    
+
     def buy_enabled(self,symbol):
         return self.props.get(f"strategy.{symbol}.buy",True)
-    
+
     async def buy(self,symbol,timestamp,price, quantity,label=""):
 
-        if self.scope == "LIVE" and self.bootstrapMode:  
+        if (self.scope == "LIVE"  or self.scope == "PAPER" ) and self.bootstrapMode:
             logger.info(f"BUY (FAKE) {symbol} {datetime.fromtimestamp(timestamp/1000)}  {quantity} at {price} [{label}] ")
             return
-        
+
         if self.hasCurrentTrade(symbol):
             return
-        
+
         #check budget
 
         if not self.buy_enabled(symbol):
             logger.info(f"BUY DISABLED {symbol} ")
             if not self.bootstrapMode:
                  await self.send_event(symbol, "BUY OFF", f"BUY DISABLED",f"BUY DISABLED" ,color="#FF2A04", ring="news")
-            return 
- 
+            return
+
         logger.info(f"BUY {symbol} {datetime.fromtimestamp(timestamp/1000)}  {quantity} at {price} [{label}] SLOTS:{ len(self.slot_buffer)}")
         await self.add_marker(symbol,"BUY",label,label,"#3CFF00FF","arrowUp",position="atPriceBottom",ring="chime")
 
-        if True:   
+        if True:
             #if not self.buyMap[symbol]:
             self._book.long(symbol, timestamp, price, quantity,label,len(self.slot_buffer))
-             
+
             if symbol not in self.slot_buffer:
                 self.slot_buffer[symbol] = timestamp
             else:
@@ -542,13 +542,13 @@ class SmartStrategy(Strategy):
                     if self.telegram_order_messages:
                         send_telegram_message(f"NOT ENOUGH CASH TO BUY {symbol} price {price} quantity {quantity} cash_usd {usd}")
 
-                    return    
+                    return
 
 
                 #await self.orderManager.smart_buy_limit(symbol, quantity,self.client.getTicker(symbol))
                 await self.orderManager.smart_buy_market(symbol, quantity,None)
 
-                if self.telegram_order_messages:
+                if self.scope == "LIVE"  and self.telegram_order_messages:
                     send_telegram_message(f"BUY {symbol} {datetime.fromtimestamp(timestamp/1000)}  {quantity} at: {price} {label}")
 
                 pass
@@ -557,29 +557,29 @@ class SmartStrategy(Strategy):
 
     async def sell(self,symbol,timestamp, price, label=""):
 
-         
-        if self.scope == "LIVE" and self.bootstrapMode:  
+
+        if (self.scope == "LIVE"  or self.scope == "PAPER" )  and self.bootstrapMode:
             logger.info(f"SELL FAKE  {symbol} {datetime.fromtimestamp(timestamp/1000)} ")
-       
+
             return
-        
+
         if self.hasCurrentTrade(symbol):
-                
+
                 logger.info(f"SELL  {symbol} {datetime.fromtimestamp(timestamp/1000)}  SLOTS:{self.slot_buffer}")
-             
-                #self.freeSlot(symbol)   
+
+                #self.freeSlot(symbol)
                 #a#wait self.send_property("","",{"slot_count":self.slot_count })
 
                 trade = self._book.close(symbol,timestamp,price)
 
                 await self.add_marker(symbol, "SELL",label,label, "#FF0404", "arrowDown",position="atPriceBottom")
 
-            
+
                 if symbol in self.slot_buffer:
                     del self.slot_buffer[symbol];
                 else:
                     logger.warning(f"SELL {symbol} not in slot_buffer {self.slot_buffer}")
-                
+
 
                 if not self.bootstrapMode and not self.backtestMode:
                     await self.orderManager.abort_smart(symbol)
@@ -599,23 +599,24 @@ class SmartStrategy(Strategy):
                         logger.info(f"SELL {symbol} {quantity} ")
                         #ret = await self.orderManager.smart_sell_limit(symbol,pos.position, self.client.getTicker(symbol))
                         await self.orderManager.smart_sell_market(symbol,quantity, None)
-                        if self.telegram_order_messages:
+
+                        if self.scope == "LIVE"  and self.telegram_order_messages:
                             send_telegram_message(f"SELL {symbol} {datetime.fromtimestamp(timestamp/1000)} at: {price} {label} ")
                     else:
-                        logger.warning(f"SELL {symbol} no position to sell {coin} {pos}")             
+                        logger.warning(f"SELL {symbol} no position to sell {coin} {pos}")
 
                 #    await self.send_event(symbol, "SELL", f"SELL",f"SELL",color="#FF0404", ring="news")
                 return trade
-        else:   
+        else:
             return None
-    
+
     def hasCurrentTrade(self,symbol):
         if not self.bootstrapMode and not self.backtestMode:
                 if self.has_meta(symbol, "last_trade"):
                     last_trade : PositionTrade = self.get_meta(symbol, "last_trade")
-                    return last_trade if last_trade.isClosed()==False else None   
+                    return last_trade if last_trade.isClosed()==False else None
                 else:
-                    return None    
+                    return None
         else:
            return self._book.hasCurrentTrade(symbol)
 
@@ -623,16 +624,16 @@ class SmartStrategy(Strategy):
         if not self.bootstrapMode and not self.backtestMode:
                 if self.has_meta(symbol, "last_trade"):
                     last_trade : PositionTrade = self.get_meta(symbol, "last_trade")
-                    return last_trade if last_trade.isClosed()==False else None   
+                    return last_trade if last_trade.isClosed()==False else None
                 else:
-                    return None    
+                    return None
         else:
            return self._book.getCurrentTrade(symbol)
-        
+
     def buyQuantity(self,symbol):
         if not self.bootstrapMode and not self.backtestMode:
                 if self.has_meta(symbol, "last_trade"):
-                    #logger.info(f"BUYGAIN has_meta {symbol} last_trade {self.get_meta(symbol, 'last_trade').to_dict()}")    
+                    #logger.info(f"BUYGAIN has_meta {symbol} last_trade {self.get_meta(symbol, 'last_trade').to_dict()}")
                     last_trade : PositionTrade = self.get_meta(symbol, "last_trade")
                     if not last_trade.isClosed():
                         q= 0.0
@@ -643,17 +644,17 @@ class SmartStrategy(Strategy):
                     else:
                         return None
                 else:
-                    return None   
+                    return None
         else:
             if self._book.hasCurrentTrade(symbol):
                 return self._book.buy_quantity(symbol)
             else:
                 return None
-            
+
     def buyGain(self,symbol,close):
         if not self.bootstrapMode and not self.backtestMode:
                 if self.has_meta(symbol, "last_trade"):
-                    logger.info(f"BUYGAIN has_meta {symbol} last_trade {self.get_meta(symbol, 'last_trade').to_dict()}")    
+                    logger.info(f"BUYGAIN has_meta {symbol} last_trade {self.get_meta(symbol, 'last_trade').to_dict()}")
                     last_trade : PositionTrade = self.get_meta(symbol, "last_trade")
                     if not last_trade.isClosed():
                         tot = 0.0
@@ -673,15 +674,15 @@ class SmartStrategy(Strategy):
                         actual_sell = q *  close
                         return (tot /   c  , int(time * 1000), actual_sell- buy_cost)
                     else:
-                        return  (None,None,None)    
+                        return  (None,None,None)
                 else:
-                    return  (None,None,None)    
+                    return  (None,None,None)
         else:
             if self._book.hasCurrentTrade(symbol):
                 return self._book.gain(symbol,close)
             else:
                 return (None,None,None)
-                
+
 
     def set_current_price(self, symbol, price) :
         self._book.set_current_price(symbol,price)
@@ -721,7 +722,7 @@ class SmartStrategy(Strategy):
             #if not self.bootstrapMode:
             #    await self.send_event(symbol, "SELL", f"SELL",f"SELL",color="#FF0404", ring="news")
             return trade
-        else:   
+        else:
             return None
 
     def buyGain(self,symbol,close):
@@ -729,7 +730,7 @@ class SmartStrategy(Strategy):
             return self.book.gain(symbol,close)
         else:
             return 0
-        
+
     '''
     def setSL(self,symbol, price):
         self.set_meta(symbol,{"SL": price})
@@ -740,17 +741,17 @@ class SmartStrategy(Strategy):
     #########
 
     def init_symbol(self, symbol, last):
-            
+
         if self.bootstrapMode and not self.backtestMode:
             if not self.has_meta(symbol,"__init"):
-                self.set_meta(symbol, {"__init": True})   
+                self.set_meta(symbol, {"__init": True})
                 history =  self.orderManager.getTradeHistory(symbol)
                 if len(history)>0:
                     #logger.info(f"init {symbol} {history}")
                     for trade in history:
                         if not trade.isClosed():
                             #contrllo posizione
-                          
+
                             coin = trade.symbol.replace("USDC","")
                             logger.info(f"CHECK pos {coin}")
                             pos = Balance.get_position(coin)
@@ -761,8 +762,8 @@ class SmartStrategy(Strategy):
                             logger.info(f"Position {pos.position} value {value}")
 
                             if value > 1:
-                                self.set_meta( trade.symbol, {"last_trade":trade})   
-                                logger.info(f"BOOTSTRAP LAST TRADE {trade.symbol} {trade.isClosed()} {trade.to_dict()}")     
+                                self.set_meta( trade.symbol, {"last_trade":trade})
+                                logger.info(f"BOOTSTRAP LAST TRADE {trade.symbol} {trade.isClosed()} {trade.to_dict()}")
                             else:
                                 # lo chiudo
                                  logger.info(f"CLOSE IT")

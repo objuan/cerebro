@@ -704,10 +704,11 @@ class MuloJob:
 
         return all_klines
 
+
     ''' solo 1m '''  
-    async def align_data_1m(self,symbol):
+    async def align_data_1m(self,symbol, testMode=False):
            
-    
+        
                 self.db_clear_live(symbol,"1m")
                 end = datetime.now(timezone.utc).strftime('%Y-%m-%d-%H:%M:%S')
 

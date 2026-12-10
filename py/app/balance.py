@@ -51,6 +51,12 @@ class PositionTrade:
         #self.exit_price = exit_price
         #self.pnl = (exit_price - self.entry_price) * self.entry_size
 
+    def get_BUY(self):   
+        return [op for op in self.list if op.side == "BUY"] 
+  
+    def get_SELL(self):   
+        return [op for op in self.list if op.side == "SELL"] 
+    
     def isClosed(self):
         if len(self.list)>0:
             return self.list[-1].side == "SELL"

@@ -9,7 +9,7 @@ if __name__ =="__main__":
     from logging.handlers import RotatingFileHandler
 
     sys.argv.append("BINANCE")
-    
+
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
     LOG_DIR = "logs"
     LOG_FILE = os.path.join(LOG_DIR, "back.log")
@@ -18,7 +18,7 @@ if __name__ =="__main__":
     logging.basicConfig(level=logging.DEBUG)
     logger = logging.getLogger()
     logger.handlers.clear()
-    
+
     formatter = logging.Formatter("%(asctime)s - %(levelname)s - " "[%(filename)s:%(lineno)d] \t%(message)s")
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.DEBUG)
@@ -64,7 +64,7 @@ from bot.backtest_db import *
 
 class BacktestManager:
     params : Dict
-    
+
     def __init__(self,config, client : MuloLiveClient,render_page : RenderPage):
         self.client=client
         self.config=config
@@ -73,7 +73,7 @@ class BacktestManager:
         self.strategy_folder = self.config["live_service"]["strategy_folder"]
         self.strategies=[]
         #self.back_strategies=[]
-        self.active_strategy=None   
+        self.active_strategy=None
         self.enabled=False
         self.db=None
 
@@ -87,7 +87,7 @@ class BacktestManager:
         #logger.info(f"BACK MODE {enabled}")
         if self.enabled!= enabled:
             self.enabled=enabled
-           
+
     async def  pre_scan(self):
         logger.info(f"pre_scan {self.inData.to_dict()}")
         await self.db.pre_scan()
@@ -108,8 +108,8 @@ class BacktestManager:
                 except:
                     logger.error("MODULE NOT FOUND", exc_info=True)
 
-               
-        
+
+
         if not find:
             try:
                 module = importlib.import_module(module_name)
@@ -136,12 +136,12 @@ class BacktestManager:
         logger.info(f"GET PROFILE { profile_name}")
         df = self.back_profiles(  )
         sdata = df[df["name"]== profile_name].iloc[0]["data"]
-        
+
         data = json.loads(sdata)
 
         in_data = data
         backData =  BacktestIn(in_data)
-    
+
         #logger.info(f"SELECT DATA { data}")
 
         date_obj = datetime.strptime(data["date"], "%Y-%m-%d")
@@ -150,15 +150,15 @@ class BacktestManager:
         logger.info(f"back_days { back_days}")
 
         # inizio giorno
-        
+
         end_of_day = date_obj.replace(hour=23, minute=0, second=0, microsecond=0)
-        
+
         df = self.back_symbols(data["date"],back_days)#[ x["symbol"] for  x in data["symbols"]]
         backData.symbols = df["symbol"].tolist()
 
         start_of_day = end_of_day - timedelta(days=back_days)
         start_of_day = start_of_day.replace(hour=2, minute=0, second=0, microsecond=0)
-        
+
         backData.dt_from = start_of_day.strftime("%Y-%m-%d %H:%M:%S")
         backData.dt_to =end_of_day.strftime("%Y-%m-%d %H:%M:%S")
 
@@ -179,7 +179,7 @@ class BacktestManager:
         self.inData=inData
         logger.info(f"LOAD {self.inData.to_dict()}")
         self.db = Back_DatabaseManager(self,inData)
-        
+
         await self.loadStrategy(inData.module, inData.className,
                                 {
                                     "timeframe" :  TIMEFRAME_SECONDS[inData.timeframe],
@@ -207,42 +207,42 @@ class BacktestManager:
             time= time + time_delta
             await self.db.tick(time)
         '''
-     
+
         await self.active_strategy.onBackEnd()
         trades= json.dumps([t.toDict() for t in self.active_strategy._book.trades])
 
         script=self.active_strategy.code
 
-        #logger.info(f"marker_map {self.active_strategy.marker_map}")   
+        #logger.info(f"marker_map {self.active_strategy.marker_map}")
 
         markers = self.active_strategy.marker_map[self.active_strategy.timeframe] if self.active_strategy.timeframe in self.active_strategy.marker_map else None
 
         inds = self.active_strategy.dump_indicators()
 
-        #logger.info(f"inData {self.inData}")   
-        #logger.info(f"trades {trades}")   
-        #logger.info(f"markers {markers}")   
-        #logger.info(f"inds {len(inds)}")   
-        
+        #logger.info(f"inData {self.inData}")
+        #logger.info(f"trades {trades}")
+        #logger.info(f"markers {markers}")
+        #logger.info(f"inds {len(inds)}")
+
         if saveResults:
             inds = gzip.compress(
                  json.dumps(inds).encode("utf-8")
             )
 
             #logger.info(f"saveResults {self.inData.to_dict()} trades {trades} markers {markers} inds len {len(inds)}")
-            
+
             self.client.execute("""
                 INSERT INTO back_session (strategy,dt_from,dt_to, in_data, trades,markers,indicators,script,ds_timestamp)
             VALUES (%s, %s, %s, %s,%s, %s, %s,%s,%s)
             """, (self.active_strategy.name, self.inData.dt_from, self.inData.dt_to,
-                json.dumps(self.inData.to_dict()), 
+                json.dumps(self.inData.to_dict()),
                 json.dumps(trades),
-                json.dumps(markers.to_dict(orient="records")) if markers is not None else None   , 
-                inds , 
+                json.dumps(markers.to_dict(orient="records")) if markers is not None else None   ,
+                inds ,
                 script, datetime.now(tz=ZoneInfo("Europe/Rome")).strftime("%Y-%m-%d %H:%M:%S"))
             )
 
-        # save back 
+        # save back
 
         logger.info(f"BACK END")
 
@@ -260,21 +260,21 @@ class BacktestManager:
     #########################
 
     def back_profiles(self):
-        
+
         #conn = sqlite3.connect(DB_FILE)
         query = f""" SELECT * from back_profile"""
         df = self.client.get_df(query)
         df = df.iloc[::-1].reset_index(drop=True)
-        #conn.close()    
-        return df 
-    
+        #conn.close()
+        return df
+
     def back_data(self,symbols: List[str], timeframe: str, since : int, to: int ):
 
         if len(symbols) == 0:
             logger.error("symbol empty !!!")
             return None
 
-        
+
         sql_symbols = str(symbols)[1:-1]
         #conn = sqlite3.connect(DB_FILE)
 
@@ -290,33 +290,33 @@ class BacktestManager:
                         and timestamp<= {to}
                         ORDER BY timestamp DESC"""
 
-            #logger.info(f"query {query}")        
+            #logger.info(f"query {query}")
             #print("query",query)
 
             df = self.client.get_df(query)
-            
-            df = df.iloc[::-1].reset_index(drop=True)
-       # conn.close()    
-        return df 
 
-    
+            df = df.iloc[::-1].reset_index(drop=True)
+       # conn.close()
+        return df
+
+
     def back_ai_symbols(self, date):
-        
-        query = f"""SELECT DISTINCT SYMBOL 
-                FROM ai_trainingset 
-                WHERE 
+
+        query = f"""SELECT DISTINCT SYMBOL
+                FROM ai_trainingset
+                WHERE
                 DATE = '{date}'
-                AND live = '1' 
-                AND volume >= 1000000 
+                AND live = '1'
+                AND volume >= 1000000
                 AND gain > 20"""
-      
-                    
+
+
         #print("query",query)
 
         df = self.client.get_df(query)
-        df = df.iloc[::-1].reset_index(drop=True) 
-        return df 
-    
+        df = df.iloc[::-1].reset_index(drop=True)
+        return df
+
     def last_symbols(self,from_date):
         unix_min = int(from_date.timestamp())*1000
         unix_max = int(datetime.now().timestamp())*1000
@@ -330,11 +330,11 @@ class BacktestManager:
                     """
         df = self.client.get_df(query)
         df = df.iloc[::-1].reset_index(drop=True)
-          
-        return df 
+
+        return df
 
     def back_symbols_from_to(self, from_date, to_date):
-    
+
         if BINANCE_MODE:
 
                 date_obj = datetime.strptime(from_date, "%Y-%m-%d")
@@ -346,13 +346,13 @@ class BacktestManager:
                 unix_max = int(end_of_day.timestamp())*1000
 
                 logger.info(f"{unix_min} {unix_max}")
-                
+
                 #dt = datetime.strptime(date, "%Y-%m-%d")
                 #since = int(dt.replace(hour=0, minute=0, second=0).timestamp())
                 #to = int(dt.replace(hour=23, minute=59, second=59).timestamp())
 
                 query = f"""
-                    SELECT 
+                    SELECT
                     symbol,
                     MIN(timestamp) AS min_timestamp,
                     MAX(timestamp) AS max_timestamp
@@ -363,11 +363,11 @@ class BacktestManager:
                     GROUP BY symbol;"""
         df = self.client.get_df(query)
         df = df.iloc[::-1].reset_index(drop=True)
-        #conn.close()    
-        return df 
-                
+        #conn.close()
+        return df
+
     def back_symbols(self, date, back_days):
-    
+
         if BINANCE_MODE:
 
                 date_obj = datetime.strptime(date, "%Y-%m-%d")
@@ -382,14 +382,14 @@ class BacktestManager:
                 unix_max = int(end_of_day.timestamp())*1000
 
                 logger.info(f"symbols at {start_of_day} {end_of_day}")
-                
+
                 #dt = datetime.strptime(date, "%Y-%m-%d")
                 #since = int(dt.replace(hour=0, minute=0, second=0).timestamp())
                 #to = int(dt.replace(hour=23, minute=59, second=59).timestamp())
 
                 '''
                 query = f"""
-                    SELECT 
+                    SELECT
                     symbol,
                     MIN(timestamp) AS min_timestamp,
                     MAX(timestamp) AS max_timestamp
@@ -411,7 +411,7 @@ class BacktestManager:
                             WHERE date = '{date}' order by symbol"""
             '''
             query = f"""
-                    SELECT 
+                    SELECT
         symbol,
         MIN(timestamp) AS min_timestamp,
         MAX(timestamp) AS max_timestamp
@@ -422,16 +422,16 @@ class BacktestManager:
     GROUP BY symbol;
     """
             '''
-                    
+
         #print("query",query)
 
         df = self.client.get_df(query)
         df = df.iloc[::-1].reset_index(drop=True)
-        #conn.close()    
-        return df 
-    
+        #conn.close()
+        return df
 
-    
+
+
     def save_profile(self,name,data):
         #conn = sqlite3.connect(DB_FILE)
         #cursor = conn.cursor()
@@ -466,15 +466,15 @@ class BacktestManager:
         date_obj = datetime.strptime(date, "%Y-%m-%d")
         start_of_day = datetime.combine(date_obj.date(), datetime.min.time())
         end_of_day = datetime.combine(date_obj.date(), datetime.max.time())
-     
+
 
         query = f"""  SELECT id,strategy,dt_from,dt_to, in_data,trades,to_char(ds_timestamp) as ds_timestamp from back_session where strategy='{strategy}' and dt_to >= '{start_of_day}' and dt_to <= '{end_of_day}' order by ds_timestamp desc limit 5"""
         df = self.client.get_df(query)
-        
+
         #logger.info(f"get_history {query} {df}")
 
         df = df.iloc[::-1].reset_index(drop=True)
-        #conn.close()    
+        #conn.close()
         return df
 
     async def get_history(self,strategy,dt_from,dt_to):
@@ -484,31 +484,40 @@ class BacktestManager:
         #logger.info(f"get_history {query} {df}")
 
         df = df.iloc[::-1].reset_index(drop=True)
-        #conn.close()    
+        #conn.close()
         return df
+
+    def get_history(self,history_id):
+
+        query = f""" SELECT * from back_session where id={history_id} """
+        df = self.client.get_df(query)
+
+        df = df.iloc[::-1].reset_index(drop=True)
+
+        return df.iloc[0]
 
     def get_history_strategy(self,history_id):
         arr={}
-       
+
         #conn = sqlite3.connect(DB_FILE)
         query = f""" SELECT script from back_session where id={history_id} """
         df = self.client.get_df(query)
         # decomprime la colonna indicators
 
         df = df.iloc[::-1].reset_index(drop=True)
-       # conn.close()  
+       # conn.close()
 
         return df["script"].iloc[0]
 
     def get_symbol_history(self,history_id,symbol,timeframe):
         arr={}
-       
+
        # conn = sqlite3.connect(DB_FILE)
         query = f""" SELECT strategy,indicators,trades,in_data,markers from back_session where id={history_id} """
         df = self.client.get_df(query)
 
         data = json.loads(df["in_data"].iloc[0])
-        
+
         if data["timeframe"] != timeframe:
             return {"strategy": df["strategy"].iloc[0],
                 "markers": [], "trades": [],"inds":[]    }
@@ -521,7 +530,7 @@ class BacktestManager:
         )
         #print(df["indicators"].iloc[0])
         df = df.iloc[::-1].reset_index(drop=True)
-        #conn.close()   
+        #conn.close()
 
         trades = json.loads(df["trades"].iloc[0])
 
@@ -537,13 +546,13 @@ class BacktestManager:
 
         for ind in inds:
             ind["data"] = [x for x in ind["data"] if x["symbol"] == symbol]
-        
+
         '''
         for _trade in _trades:
             trades = json.loads(_trade)
             for trade in trades:
-                if trade["symbol"]==symbol: 
-                    arr.append(trade)   
+                if trade["symbol"]==symbol:
+                    arr.append(trade)
                     #logger.info(f"{trade}")
         '''
         return {"strategy": df["strategy"].iloc[0],
@@ -551,7 +560,7 @@ class BacktestManager:
 
     def get_history_indicators(self,symbol,timeframe,id):
         h = self.get_symbol_history(id,symbol ,timeframe )
-  
+
         return [ {"strategy": h["strategy"], "markers": h["markers"],"list": h["inds"]}]
 
 
@@ -580,9 +589,9 @@ async def generate_hyper_configs(base_config, callFun):
                 params[key] = value
 
             # chiama funzione
-            await callFun(params)
+            await callFun(base_config,params)
     else:
-        await callFun(base_params)
+        await callFun(base_config,base_params)
 
 
 if __name__ =="__main__":
@@ -602,10 +611,11 @@ if __name__ =="__main__":
         manager = BacktestManager(config,client,render_page)
 
         df = client.get_df(f"""SELECT distinct date FROM ib_day_watch""")
-    
-        all_results= []
 
-        
+        all_results= []
+        all_results_eq= []
+
+
         with open(BACK_CONFIG_FILE, "r", encoding="utf-8") as f:
             back_config = json.load(f)
 
@@ -638,30 +648,44 @@ if __name__ =="__main__":
 
 
         log_info(f"START TEST {class_name} {start_date} {end_date}")
-      
+
         params = entry["params"]
-      
-        async def test_work(params):
-                            
+
+        async def test_work(base_config,params):
+
             results= []
             summary={}
+            summary_eq={}
             tot_gain=0.0
+
+            initial_capital = 1000
 
             ret = {"params" : params, "results": results,"summary": summary}
             all_results.append(ret)
 
+            ret = {"params" : params, "results": results,"summary": summary_eq}
+            all_results_eq.append(ret)
+
             log_info(f"START WORK {params}")
 
-            df = manager.back_symbols_from_to(start_date,end_date)
-                               
-            s_list = df["symbol"].tolist()
-                 
+            symbols = base_config["symbols"] if "symbols" in base_config else None
+            if not symbols:
+                df = manager.back_symbols_from_to(start_date,end_date)
+
+                s_list = df["symbol"].tolist()
+            else:
+                 s_list = str(symbols.split(','))
+
+
+            print(s_list)
+            #exit(0)
+
             if len(s_list)>0:
-                                
+
                 log_info(f"STAT PROCESS {s_list}")
 
                 data = {
-                                        "badgetUSD": 1000,
+                                        "badgetUSD": initial_capital,
                                         "symbols": s_list,
                                         "dt_from" :f"{start_date} 00:00:00", #f"{date_1} 2:00:00", # UTC format
                                         "dt_to": f"{end_date} 23:59:00",
@@ -674,13 +698,13 @@ if __name__ =="__main__":
                                         "params" :params,
                                         "timeframe" : entry["timeframe"]
 
-                                    
+
                                     }
-                                    
+
 
                 backtest = BacktestIn(data)
 
-                                 
+
                 await manager.load(backtest)
 
                 daily_trades = defaultdict(list)
@@ -697,14 +721,119 @@ if __name__ =="__main__":
                                         daily_trades[day].append(t)
 
                                         #logger.info(f"t {t.symbol}")
-                                    
+
 
 
                 tot_gain=0.0
                 all_w=0
                 all_l=0
-                tot_pnl=0.0 
+                tot_pnl=0.0
                 all_slots = 0
+
+                portfolio_history = []
+
+
+                portfolio_value = initial_capital
+                cumulative_gain = 0
+                peak_portfolio = initial_capital
+
+                ######################
+
+                equity = initial_capital
+                peak_equity = initial_capital
+
+                equity_curve = []
+
+                all_w = 0
+                all_l = 0
+                tot_gain = 0.0
+                tot_pnl = 0.0
+                all_slots = 0
+
+                sorted_trades = sorted(
+                    trades,
+                    key=lambda t: t.exit_datetime
+                )
+
+                for trade in sorted_trades:
+
+                    pnl = trade.pnl()
+                    gain = trade.gain()
+
+                    equity += pnl
+                    tot_pnl += pnl
+                    tot_gain += gain
+
+                    peak_equity = max(peak_equity, equity)
+
+                    drawdown = (
+                        (peak_equity - equity)
+                        / peak_equity * 100
+                    ) if peak_equity > 0 else 0
+
+                    if gain > 0:
+                        all_w += 1
+                    else:
+                        all_l += 1
+
+                    all_slots = max(
+                        all_slots,
+                        trade.current_slots
+                    )
+
+                    equity_curve.append({
+                        "timestamp": trade.exit_datetime,
+                        "date": datetime.fromtimestamp(
+                            trade.exit_datetime / 1000
+                        ).strftime("%Y-%m-%d %H:%M:%S"),
+                        "symbol": trade.symbol,
+                        "pnl": pnl,
+                        "gain": gain,
+                        "equity": equity,
+                        "drawdown": drawdown,
+                        "slots": trade.current_slots
+                    })
+
+                summary_eq["gain"] = tot_gain
+                summary_eq["pnl"] = tot_pnl
+
+                summary_eq["win"] = all_w
+                summary_eq["loss"] = all_l
+
+                summary_eq["slots"] = all_slots
+
+                summary_eq["num_trades"] = len(sorted_trades)
+
+                summary_eq["initial_capital"] = initial_capital
+                summary_eq["final_equity"] = equity
+
+                summary_eq["roi"] = (
+                    (equity - initial_capital)
+                    / initial_capital
+                ) * 100
+
+                summary_eq["max_drawdown"] = max(
+                    [x["drawdown"] for x in equity_curve],
+                    default=0
+                )
+
+                summary_eq["equity_curve"] = equity_curve
+
+                summary_eq["equity_chart"] = [
+                    {
+                        "t": x["timestamp"],
+                        "e": x["equity"]
+                    }
+                    for x in equity_curve
+                ]
+                summary_eq["drawdown_chart"] = [
+                    {
+                        "t": x["timestamp"],
+                        "dd": x["drawdown"]
+                    }
+                    for x in equity_curve
+                ]
+                ###############
 
                 for day, day_trades in sorted(daily_trades.items()):
 
@@ -744,7 +873,7 @@ if __name__ =="__main__":
                                                 if len(day_trades) > 0 else 0
                                             )
                                         })
-                                        
+
                                         tot_gain+= gain
                                         tot_pnl+= pnl
                                         all_w += w
@@ -756,30 +885,97 @@ if __name__ =="__main__":
             summary["loss"] = all_l
             summary["slots"] = all_slots
             summary["num_trades"] = len(results)
-            
 
         await generate_hyper_configs(entry, test_work)
 
-      
+
         ##############
-        log_info(f"==================================")    
+        log_info(f"=========== EQUITY =======================")
+        for ret in all_results_eq:
+
+            results = ret["results"]
+            summary = ret["summary"]
+            params = ret["params"]
+
+            log_info(f"=================")
+            log_info(f"PARAMS: {params}")
+
+            for r in results:
+
+                log_info(
+                    f"{r['date']} "
+                    f"TRADES {len(r['trades'])} "
+                    f"PNL:{r['pnl']:.2f} "
+                    f"WIN/LOSS {r['win']}/{r['loss']} "
+                    f"GAIN:{r['gain']:.2f} "
+                    f"SLOTS:{r['slots']}"
+                )
+
+            log_info("----- SUMMARY -----")
+
+            log_info(
+                f"TRADES:{summary['num_trades']} "
+                f"WIN:{summary['win']} "
+                f"LOSS:{summary['loss']}"
+            )
+
+            log_info(
+                f"GAIN:{summary['gain']:.2f}% "
+                f"PNL:{summary['pnl']:.2f}"
+            )
+
+            log_info(
+                f"INITIAL_CAPITAL:{summary['initial_capital']:.2f}"
+            )
+
+            log_info(
+                f"FINAL_EQUITY:{summary['final_equity']:.2f}"
+            )
+
+            log_info(
+                f"ROI:{summary['roi']:.2f}%"
+            )
+
+            log_info(
+                f"MAX_DRAWDOWN:{summary['max_drawdown']:.2f}%"
+            )
+
+            log_info(
+                f"MAX_SLOTS:{summary['slots']}"
+            )
+
+            if summary["equity_curve"]:
+
+                first = summary["equity_curve"][0]
+                last = summary["equity_curve"][-1]
+
+                log_info(
+                    f"EQUITY_START:{first['equity']:.2f} "
+                    f"EQUITY_END:{last['equity']:.2f}"
+                )
+
+            log_info("=================")
+
+        ##############
+
+        log_info(f"==================================")
         for ret in all_results:
                         results = ret["results"]
                         summary = ret["summary"]
                         params = ret["params"]
 
-                        log_info(f"=================")    
-                        log_info(f"{params}")  
-                        for r in results:   
-                            #logger.info(f"{r}")  
-                            log_info(f"{r['date']} TRADES {len(r['trades'])} pnl:{r['pnl']} win/loss {r['win']}/{r['loss']}  \t\t\tgain:{r['gain']} slots: {r['slots'] }")   
+                        log_info(f"=================")
+                        log_info(f"{params}")
+                        for r in results:
+                            #logger.info(f"{r}")
+                            log_info(f"{r['date']} TRADES {len(r['trades'])} pnl:{r['pnl']} win/loss {r['win']}/{r['loss']}  \t\t\tgain:{r['gain']} slots: {r['slots'] }")
 
-                        log_info(f"=====")    
-                        log_info(f"TOT GAIN {summary['gain']}  pnl:{summary['pnl']} win {summary['win']} / {summary['loss']} #{summary['num_trades']} slots:{summary['slots']}")      
-        log_info(f"==================================")  
+                        log_info(f"=====")
+                        log_info(f"TOT GAIN {summary['gain']}  pnl:{summary['pnl']} win {summary['win']} / {summary['loss']} #{summary['num_trades']} slots:{summary['slots']}")
+        log_info(f"==================================")
         script=manager.active_strategy.code
 
         test_log_file.write(script + "\n")
         test_log_file.flush()
 
-    asyncio.run(main("BackStrategyIB_1H","2026-05-28","2026-05-30",False))
+    asyncio.run(main("BackStrategyBI_1H","2026-06-01","2026-06-16",True))

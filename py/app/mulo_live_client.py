@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class MuloLiveClient:
-    
+
     def __init__(self,db_file, config, propManager):
         self.db_file = db_file
         self.ready=False
@@ -60,7 +60,7 @@ class MuloLiveClient:
                 "read_timeout": 120,      # timeout lettura
                 "write_timeout": 120      # timeout scrittura
             },
-            
+
             pool_size=10,
             max_overflow=20,
 
@@ -78,7 +78,7 @@ class MuloLiveClient:
 
         mode = self.config["markets"]["BINANCE"]["MODE"]
         self.event_table = self.config["markets"]["BINANCE"][mode]["event_table"]
-        logger.info(f"EVENTs TABLE {self.event_table}")  
+        logger.info(f"EVENTs TABLE {self.event_table}")
 
         self.execute(f"""
             CREATE TABLE IF NOT EXISTS {self.event_table} (
@@ -96,7 +96,7 @@ class MuloLiveClient:
         self.sym_time = None
         self.sym_start_time = None
         self.sym_start_speed=None
-        
+
         self.on_symbols_update = MyEvent()
         #self.on_symbols_update.debug=True
         self.on_partial_candle_receive = MyEvent()
@@ -113,8 +113,8 @@ class MuloLiveClient:
                 propManager.add_computed("root.tz", lambda:  MZ_TABLE[self.getCurrentZone()] )
             propManager.add_computed("root.sym_start_time", lambda: self.sym_start_time )
             propManager.add_computed("root.sym_start_speed", lambda: self.sym_start_speed )
-     
-     
+
+
     async def bootstrap(self):
 
         if self.sym_mode:
@@ -134,7 +134,7 @@ class MuloLiveClient:
         #    uri = "ws://localhost:4000/ws/tickers"
         #else:
         #    uri = "ws://localhost:3000/ws/tickers"
-        uri = self.config["general"]["mulo_WS"]    
+        uri = self.config["general"]["mulo_WS"]
 
         while True:  # 🔁 loop di riconnessione
             try:
@@ -159,7 +159,7 @@ class MuloLiveClient:
                     async def updateTickers(new_ticker):
 
                         #logger.info(f"{new_ticker}")
-                     
+
                         # --- il tuo codice invariato ---
                         if self.sym_mode and "sym" in new_ticker:
                             self.sym_time =  datetime.fromtimestamp(new_ticker["sym"])# new_ticker["sym"]
@@ -173,10 +173,10 @@ class MuloLiveClient:
                         else:
                             mode = new_ticker["m"]
 
-                         
+
 
                             new_ticker["tf"] = TF_SEC_TO_DESC[new_ticker["tf"]]
- 
+
                             ## if  mode == "full" and  new_ticker["tf"] in ["1h"]:
                             #     logger.info(f"1H.. {new_ticker}")
 
@@ -191,7 +191,7 @@ class MuloLiveClient:
 
                                 if self.sym_mode:
                                     await self.on_partial_candle_receive(new_ticker)
-                                
+
                                 gain=0
                                 if BINANCE_MODE:
                                     gain = new_ticker["gain"]
@@ -274,7 +274,7 @@ class MuloLiveClient:
                 logger.info("🔁 Riprovo tra 5 secondi...")
                 await asyncio.sleep(5)
 
-   
+
     def getCurrentZone(self):
         return self.market.getCurrentZone()
 
@@ -290,22 +290,22 @@ class MuloLiveClient:
     async def setSymTime(self,time):
         self.sym_start_time = time
         await self.send_cmd("sym/time/set", {"time": time})
-    
+
     async  def setSymSpeed(self,speed):
         self.sym_speed = speed
         self.sym_start_speed = speed
         await self.send_cmd("sym/speed/set", {"value":speed})
-        
+
     def ordered_tickers(self) -> Ticker:
          #logger.info(f"{self.tickers}")
          return sorted(  self.tickers.values(),
                         key=lambda t: t["gain"],
                         reverse=True)
-         
+
     def live_symbols(self)->List[str]:
         ''' get array '''
         return  self.symbols
-    
+
     async def _on_update_symbols(self,fromBoot=False):
         logger.info(f"LIVE >> UPDATE SYMBOLS ..")#MAX:{self.max_symbols}")
 
@@ -316,7 +316,7 @@ class MuloLiveClient:
             new_symbols = await self.send_cmd("symbols")
             _mule_tickers = await self.send_cmd("tickers/info")
 
-            #new_symbols = [ t["symbol"] for t in _mule_tickers] 
+            #new_symbols = [ t["symbol"] for t in _mule_tickers]
             logger.info(f"_mule_tickers {_mule_tickers}")
 
 
@@ -328,10 +328,10 @@ class MuloLiveClient:
             common = list(set_new & set_old)       # presenti in entrambi
 
             self.symbols = new_symbols
-            
+
             if len(to_add)>0 or len(to_remove)>0 :
                 logger.info(f"<< ADD {to_add} DEL {to_remove}")
-            
+
             # 1. Rimuovi eventuali simboli da eliminare
             if self.df_fundamentals is not None and len(to_remove) > 0:
                     self.df_fundamentals = self.df_fundamentals[
@@ -366,7 +366,7 @@ class MuloLiveClient:
                             .to_dict(orient="index")
                     )
 
-        
+
             '''
             if len(self.symbols) > 0:
                 self.df_fundamentals = await Yahoo(self.db_file, self.config).get_float_list( self.symbols)
@@ -379,9 +379,9 @@ class MuloLiveClient:
 
             if len(to_add)>0 or len(to_remove)>0 :
                 logger.info(f"Fundamentals \n{len(self.df_fundamentals)}")
-                                                
+
                 self.sql_symbols = str(self.symbols)[1:-1]
-        
+
                 #self.tickers = {}
 
                 for symbol in to_remove:
@@ -403,20 +403,20 @@ class MuloLiveClient:
                         last_close, ts_last_close=  await self.last_close(ticker["symbol"])
                         if (last_close == 0): last_close = 0.000001
                         gain =  ((ticker["last"] - last_close) / last_close) * 100
-                    
-                        self.tickers[ticker["symbol"]] = { "symbol": ticker["symbol"], 
+
+                        self.tickers[ticker["symbol"]] = { "symbol": ticker["symbol"],
                                             "scan" : str(ticker["scan"]).replace("'","").replace("[","").replace("]",""),
                                             "gain" : gain, "low":0 ,
-                                            "high":0, 
-                                            "last" : ticker["last"], 
+                                            "high":0,
+                                            "last" : ticker["last"],
                                             "volume": 0, "ts" : 0,
-                                            "ask" : 0, 
+                                            "ask" : 0,
                                             "bid":0,
                                             "day_volume" : ticker["last_volume"],
                                             "last_close": last_close,
                                             "ts_last_close": ts_last_close}
 
-                logger.info(f">> tickers {len(self.tickers)}")  
+                logger.info(f">> tickers {len(self.tickers)}")
 
                 await self.on_symbols_update(self.symbols,to_add,to_remove)
 
@@ -432,18 +432,18 @@ class MuloLiveClient:
                     await self.send_event("mule",symbol,"NEW ", "","", {"color": "#00b627","ring":"new_symbol"})
 
                 #newss
-                
+
                 #await self.scan_for_news(to_add)
-                
-                await self.newService.on_symbols_update(self.symbols,to_add,to_remove)   
-                
+
+                await self.newService.on_symbols_update(self.symbols,to_add,to_remove)
+
                 for symbol in to_remove:
                     await self.send_event("mule",symbol,"DEL", "","", {"color": "#ff5084"})
 
-                logger.info(f"UPDATE SYMBOLS DONE {len(self.tickers)}")  
-            
+                logger.info(f"UPDATE SYMBOLS DONE {len(self.tickers)}")
+
         except Exception as e:
-            logger.error(f"Errore in _on_update_symbols", exc_info=True)    
+            logger.error(f"Errore in _on_update_symbols", exc_info=True)
 
 
     #######################
@@ -460,7 +460,7 @@ class MuloLiveClient:
             return self.tickers[symbol]
         else:
             return None
-        
+
     def getTickersDF(self):
         if not self.tickers:
             return pd.DataFrame(
@@ -470,10 +470,10 @@ class MuloLiveClient:
         df["datetime"] = pd.to_datetime(df["ts"], unit="ms", utc=True)
         return df
 
-        
+
     def get_fundamentals(self,symbol)->pd.DataFrame:
         return self.df_fundamentals[self.df_fundamentals["symbol"]==symbol  ]
-            
+
     def get_fundamentals_dict(self, symbol) -> dict:
         return self.fundamentals_map.get(symbol, {})
 
@@ -491,12 +491,12 @@ class MuloLiveClient:
             date_str = str(datetime.now().date())
 
             logger.info("WATCH : "+symbol+ " "+ date +"=="+ date_str)
-            
+
             return (date_str == date)
-                    
+
         else:
             return False
-        
+
     ###############
 
     async def ohlc_data(self,symbol: str, timeframe: str, limit: int = 1000)-> pd.DataFrame:
@@ -524,9 +524,9 @@ class MuloLiveClient:
                     WHERE symbol=%s AND timeframe=%s
                     ORDER BY timestamp DESC
                 LIMIT %s"""
-             
+
         #conn = self.conn#sqlite3.connect(self.db_file)
-        
+
         if timeframe in ['10s','1m','1d']:
             # sono nel DB
             df = self.get_df(query,  params= (symbol, timeframe, limit))
@@ -557,9 +557,9 @@ class MuloLiveClient:
             # opzionale: rimuovi dt se non ti serve
             df = df.drop(columns=["dt"])
 
-     
-      
-        #conn.close()     
+
+
+        #conn.close()
         return df
 
     def history_data(self,symbols: List[str], timeframe: str, *, since : int=None, to : int=None, limit: int = 9999999):
@@ -581,16 +581,16 @@ class MuloLiveClient:
                     and timestamp<= {self.sym_start_time*1000}
                     ORDER BY timestamp DESC
                     LIMIT {limit}"""
-                    
+
             #print("since",query)
             df = self.get_df(query)
             df = df.iloc[::-1].reset_index(drop=True)
-            #conn.close()    
-            return df 
+            #conn.close()
+            return df
 
         else:
             sql_symbols = str(symbols)[1:-1]
-        
+
             #conn = self.conn#sqlite3.connect(self.db_file)
             t = '1m'
             if timeframe in ['10s','1m','1d']:
@@ -603,7 +603,7 @@ class MuloLiveClient:
                     [SINCE]
                     ORDER BY timestamp DESC
                     LIMIT {limit}"""
-                    
+
             if since:
                 if to:
                     query = query.replace("[SINCE]",f"and timestamp>= {since} and timestamp<= {to}")
@@ -614,7 +614,7 @@ class MuloLiveClient:
 
             #if debug_mode:
             #    logger.info(f"QUERY {query}")
-                      
+
             if timeframe in ['10s','1m','1d']:
                 # sono nel DB
                 df = self.get_df(query)
@@ -659,29 +659,29 @@ class MuloLiveClient:
                 if len(df) == 0:
                      logger.info(f"AFTER ZERO ")
 
-              
+
                 # rimuove ultima candela per ogni symbol
                 df = df.groupby("symbol").apply(lambda x: x.iloc[:-1]).reset_index(drop=True)
 
                 df["timestamp"] = df["datetime"].astype("int64") // 10**6
 
-                ## ultima candela è parziale la devo togliere 
+                ## ultima candela è parziale la devo togliere
 
                 #df = df.drop(columns=["dt"])
 
                 #logger.info(f".. \n{df}")
 
-            #conn.close()     
+            #conn.close()
             return df
 
 
     async def _align_data(self, symbol, timeframe):
         await self.send_cmd("/chart/align_data",symbol,timeframe)
-     
+
 
     #######################
     #######################
-    
+
     def get_price_at_dt(self, symbol: str, unix_time):
 
         df = self.get_df(f"""
@@ -697,7 +697,7 @@ class MuloLiveClient:
             return (float(df.iloc[0]["open"]), unix_time)
         else:
             return (0.01, 0)
-        
+
     def first_day_price(self, symbol: str):
 
         if not self.sym_mode:
@@ -724,7 +724,7 @@ class MuloLiveClient:
             return (float(df.iloc[0]["open"]), unix_time)
         else:
             return (0.01, 0)
-        
+
     async def last_open(self, symbol: str):
 
         if not self.sym_mode:
@@ -756,7 +756,7 @@ class MuloLiveClient:
             return (float(df.iloc[0]["open"]), unix_time)
         else:
             return (0.01, 0)
-    
+
     async def last_open1(self,symbol: str):
         if not self.sym_mode:
             #await self._align_data(symbol,"1m")
@@ -764,20 +764,20 @@ class MuloLiveClient:
             oggi_apertura = (
                 (datetime.now())
                 .replace(hour=15, minute=30, second=0, microsecond=0)
-                
+
             )
         else:
-            
+
             oggi_apertura = (
                     (self.sym_time)
                     .replace(hour=15, minute=30, second=0, microsecond=0)
-                    
+
                 )
-    
+
         unix_time = int(oggi_apertura.timestamp()) * 1000
         #print("Last close time ", unix_time)
         df = self.get_df(f"""
-                SELECT open 
+                SELECT open
                 FROM ib_ohlc_history
                 WHERE symbol='{symbol}' AND timeframe='1m'
                 AND timestamp <= {unix_time}
@@ -789,7 +789,7 @@ class MuloLiveClient:
             return  (float(df.iloc[0]["open"]),unix_time)
         else:
             return (0.01,0)
-        
+
     async def last_close(self, symbol: str, dt:datetime=None):
         if dt:
             base_time = dt
@@ -828,7 +828,7 @@ class MuloLiveClient:
             return (float(df.iloc[0]["close"]), unix_time)
         else:
             return (0.01, 0)
-    
+
     async def last_close2(self, symbol: str):
         if not self.sym_mode:
             base_time = datetime.now()
@@ -868,20 +868,20 @@ class MuloLiveClient:
                 (datetime.now()
                 - timedelta(days=1))
                 .replace(hour=22, minute=0, second=0, microsecond=0)
-                
+
             )
         else:
-            
+
             ieri_mezzanotte = (
                     (self.sym_time
                     - timedelta(days=1))
                     .replace(hour=22, minute=0, second=0, microsecond=0)
-                    
+
                 )
         unix_time = int(ieri_mezzanotte.timestamp()) * 1000
         #print("Last close time ", unix_time)
         df = self.get_df(f"""
-                SELECT close 
+                SELECT close
                 FROM ib_ohlc_history
                 WHERE symbol='{symbol}' AND timeframe='1m'
                 AND timestamp <= {unix_time}
@@ -893,32 +893,32 @@ class MuloLiveClient:
             return  (float(df.iloc[0]["close"]),unix_time)
         else:
             return (0.01,0)
-        
+
     ################################
 
     async def send_error_event(self, data):
-        
+
 
         logger.error(f"ERROR EVENT {data}")
-  
-  
+
+
         data["type"] = "ERROR"
         data["ts"] =int(time.time() * 1000)
 
-        if not self.sym_mode: 
+        if not self.sym_mode:
             query = f"INSERT INTO {self.event_table} ( source,symbol, name,timestamp,data) values (%s,%s,%s,%s,%s)"
             self.execute(query, ("error","", "ERROR",  int(time.time() * 1000), json.dumps(data) ))
 
         await self.render_page.sendOrder(data)
 
     async def send_message_event(self, data):
-        
+
         logger.error(f"MESSAGE EVENT {data}")
-  
-  
+
+
         data["type"] = "MESSAGE"
         data["ts"] =int(time.time() * 1000)
-        if not self.sym_mode: 
+        if not self.sym_mode:
             query = f"INSERT INTO  {self.event_table} ( source,symbol, name,timestamp,data) values (%s,%s,%s,%s,%s)"
             self.execute(query, ("message","", "MESSAGE",  int(time.time() * 1000), json.dumps(data) ))
 
@@ -935,7 +935,7 @@ class MuloLiveClient:
             data["type"] = type
             data["ts"] =int(time.time() * 1000)
 
-            if not self.sym_mode: 
+            if not self.sym_mode:
                 query = f"INSERT INTO  {self.event_table} ( source,symbol, name,timestamp,data) values (%s,%s,%s,%s,%s)"
                 self.execute(query, ("order",data['data']['symbol'], type,  int(time.time() * 1000), json.dumps(data) ))
 
@@ -953,7 +953,7 @@ class MuloLiveClient:
             logger.error("SEND ERROR", exc_info=True)
 
     async def send_order_event(self,type, data):
-       
+
         try:
             #self.client.send_event("order", )
             #logger.info(f"SEND t: {type} data: {data}")
@@ -961,7 +961,7 @@ class MuloLiveClient:
             data["type"] = type
             data["ts"] =int(time.time() * 1000)
 
-            if not self.sym_mode: 
+            if not self.sym_mode:
                 query = f"INSERT INTO  {self.event_table} ( source,symbol, name,timestamp,data) values (%s,%s,%s,%s,%s)"
                 self.execute(query, ("order",data["symbol"], type,  int(time.time() * 1000), json.dumps(data) ))
 
@@ -978,12 +978,12 @@ class MuloLiveClient:
             logger.error(f"{data}")
             logger.error("SEND ERROR", exc_info=True)
 
- 
+
     async def send_task_order(self,order):
         if self.sym_mode: return
         order["ts"] =int(time.time() * 1000)
 
-        if not self.sym_mode: 
+        if not self.sym_mode:
             query = f"INSERT INTO  {self.event_table} ( source,symbol, name,timestamp,data) values (%s,%s,%s,%s,%s)"
             self.execute(query, ("task-order",order["symbol"], "TASK_ORDER",  int(time.time() * 1000), json.dumps(order) ))
 
@@ -994,7 +994,7 @@ class MuloLiveClient:
     async def send_taskinfo(self,order,message):
          if self.sym_mode: return
          #query = "INSERT INTO  {self.event_table} ( source,symbol, name,timestamp,data) values (%s,%s,%s,%s,%s)"
-         #order["message"]=message   
+         #order["message"]=message
          #self.execute(query, ("task-order",order["symbol"], "TASK_ORDER_MSG",  int(time.time() * 1000), json.dumps(order) ))
          order["ts"] =int(time.time() * 1000)
 
@@ -1004,12 +1004,12 @@ class MuloLiveClient:
 
 
     async def send_event(self,source:str,symbol:str, name:str, small_desc:str,  full_desc:str, data):
-       
+
         try:
             data["small_desc"]= small_desc
             data["full_desc"]= full_desc
 
-            if not self.sym_mode: 
+            if not self.sym_mode:
                 query = f"INSERT INTO  {self.event_table} ( source,symbol, name,timestamp,data) values (%s,%s,%s,%s,%s)"
                 self.execute(query, (source,symbol, name,  int(time.time() * 1000), json.dumps(data) ))
 
@@ -1030,9 +1030,9 @@ class MuloLiveClient:
             logger.error("SEND ERROR", exc_info=True)
 
     async def send_strategy_prop(self,source:str,symbol:str,timeframe:str,  value):
-       
+
         try:
-    
+
             await self.render_page.send(
                 {
                     "type" : "strategy-prop",
@@ -1049,9 +1049,9 @@ class MuloLiveClient:
 
 
     async def send_strategy_trade(self,source:str,symbol:str,timeframe:str,  data):
-       
+
         try:
-    
+
             await self.render_page.send(
                 {
                     "type" : "strategy-trade",
@@ -1067,7 +1067,7 @@ class MuloLiveClient:
             logger.error("SEND ERROR", exc_info=True)
 
     async def send_ticker_rank(self,  data):
-       
+
         try:
             await self.render_page.send(
                 {
@@ -1079,9 +1079,9 @@ class MuloLiveClient:
         except:
             logger.error("SEND ERROR", exc_info=True)
 
-    
+
     async def send_news(self,  symbol, data):
-       
+
         try:
             await self.render_page.send(
                 {
@@ -1106,7 +1106,7 @@ class MuloLiveClient:
             df = pd.read_sql_query(query, conn, params=params)
         #conn.close()
             return df
-    
+
     def execute(self,sql, params=()):
         #conn = self.conn#sqlite3.connect(self.db_file)
         conn = self.engine.raw_connection()
@@ -1114,7 +1114,7 @@ class MuloLiveClient:
         try:
                 conn.ping(reconnect=True)
                 #with self.engine.raw_connection() as conn:
-                
+
                 #self.conn.ping(reconnect=True)
                 #cur = conn.cursor()
                 cur = conn.cursor()
@@ -1124,26 +1124,26 @@ class MuloLiveClient:
                 line_id = cur.lastrowid
 
                 conn.commit()
-                
+
                 #self.conn.commit()
                 # conn.commit()
                 #conn.close()
                 return line_id
-        except Exception as e:  
+        except Exception as e:
             logger.error(f"DB ERROR: {sql}\n{e}")
             try:
                 if conn:
                     conn.rollback()
             except:
                 pass
-            return None 
+            return None
         finally:
             try:
                 if conn:
                     conn.close()
             except:
                 pass
-    
+
     async def send_cmd(self, rest_point, msg=None):
         '''
         if BINANCE_MODE:
@@ -1151,7 +1151,7 @@ class MuloLiveClient:
         else:
             url = f"http://127.0.0.1:3000/{rest_point}"
         '''
-      
+
         url = f"{self.mulo_rest_url}/{rest_point}"
         max_retry=3
         for attempt in range(1, max_retry + 1):
@@ -1237,13 +1237,12 @@ class MuloLiveClient:
                     return data["data"]
                 else:
                     return "{}"
-            
+
             else:
                 logger.error(f"Errore: { response.status_code}")
                 return None
         else:
             logger.error(f"Errore:{ response.status_code}")
             return None
-    
 
-    
+

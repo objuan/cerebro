@@ -31,7 +31,7 @@ class DBDataframe_Symbol:
     def __init__(self,symbol):
         self.symbol=symbol
         self.map = {}
-     
+
     def tick(self):
        for x,v in self.map.items():
             v.tick()
@@ -55,7 +55,7 @@ class MetaInfo:
             return MetaInfo._meta[symbol]
         else:
             return MetaInfo._meta
-        
+
     def get_df():
         return pd.DataFrame.from_dict(MetaInfo._meta , orient="index")
 
@@ -86,10 +86,10 @@ class DBDataframe_TimeFrame:
         self.last_timestamp=None
         self.df=None
         self.last_index_by_symbol={}
-        
-        self.TIMEFRAME_UPDATE_SECONDS =main_df.config["live_service"]["TIMEFRAME_UPDATE_SECONDS"]  
-        self.TIMEFRAME_LEN_CANDLES =main_df.config["live_service"]["TIMEFRAME_LEN_CANDLES"]  
-        self.TIMEFRAME_CHART_CANDLES =main_df.config["live_service"]["TIMEFRAME_CHART_CANDLES"]  
+
+        self.TIMEFRAME_UPDATE_SECONDS =main_df.config["live_service"]["TIMEFRAME_UPDATE_SECONDS"]
+        self.TIMEFRAME_LEN_CANDLES =main_df.config["live_service"]["TIMEFRAME_LEN_CANDLES"]
+        self.TIMEFRAME_CHART_CANDLES =main_df.config["live_service"]["TIMEFRAME_CHART_CANDLES"]
 
         self.client.on_symbols_update += self._on_symbols_update
         if timeframe in ["1m", "5m", "15m", "1h","10s"]:
@@ -121,7 +121,7 @@ class DBDataframe_TimeFrame:
             new_df
         )
 
-    async def load_symbols(self, symbols): 
+    async def load_symbols(self, symbols):
         logger.info(f"load_symbols {self.timeframe} {symbols}")
 
         '''
@@ -129,12 +129,12 @@ class DBDataframe_TimeFrame:
             df = self.client.history_data([symbol],  self.timeframe, limit=self.TIMEFRAME_CHART_CANDLES[self.timeframe])
             df["symbol"] = symbol  # utile dopo per filtri
             return df
-                    
+
         tasks = [fetch(s) for s in symbols]
         dfs = await asyncio.gather(*tasks)
         df_h = pd.concat(dfs, ignore_index=True)
         '''
-        
+
         dfs = []
         for symbol in symbols:
              df = self.client.history_data([symbol],  self.timeframe, limit=self.TIMEFRAME_CHART_CANDLES[self.timeframe])
@@ -142,7 +142,7 @@ class DBDataframe_TimeFrame:
                   logger.info("Attemp 2")
                   await asyncio.sleep(1)
                   df = self.client.history_data([symbol],  self.timeframe, limit=self.TIMEFRAME_CHART_CANDLES[self.timeframe])
-             
+
              if len(df) == 0:
                   logger.info("Attemp 3")
                   await asyncio.sleep(1)
@@ -155,12 +155,12 @@ class DBDataframe_TimeFrame:
 
         if len(df_h)==0:
                 logger.error("!!!  empty")
-        
+
         logger.info(f"#{len(df_h)}")
 
         #df_h = pd.concat(dfs, ignore_index=True)
 
-        # logger.info(f"\n{df_h}")    
+        # logger.info(f"\n{df_h}")
 
         df_h = df_h.drop(columns=["ds_updated_at", "updated_at","source","exchange"], errors="ignore")
         df_h["datetime"] = pd.to_datetime(df_h["timestamp"], unit="ms", utc=True)
@@ -171,7 +171,7 @@ class DBDataframe_TimeFrame:
 
     async def bootstrap(self):
         # load symbols
-        
+
         self.symbols=self.client.live_symbols()
         logger.info(f"DB boot symbols {self.symbols} {self.timeframe}")
 
@@ -229,7 +229,7 @@ class DBDataframe_TimeFrame:
                 "datetime": pd.to_datetime(ts, unit="ms", utc=True)
             }
         await self._on_candle_receive_raw(row_data)
-         
+
     async def _on_candle_receive_raw(self, row_data):
         symbol = row_data["symbol"]
         ts = int(row_data["timestamp"])
@@ -241,14 +241,14 @@ class DBDataframe_TimeFrame:
             logger.warning(f"DISCARD {symbol}")
             await self.client._on_update_symbols()
             #return
-        
+
         last_idx = self.last_index_by_symbol[symbol]
-        
+
         try:
             last_ts = int(self.df.at[last_idx, "timestamp"])
         except:
             logger.warning("bad last index")
-            
+
             symbol_rows = self.df.index[self.df["symbol"].eq(symbol)]
             self.last_index_by_symbol[symbol] = symbol_rows[-1]
 
@@ -264,7 +264,7 @@ class DBDataframe_TimeFrame:
 
                 #if self.timeframe in [  "1h"]:
                 #    logger.info(f"========== APPEND {self.timeframe} \n{row_data} \n{new_row}==========")
-            
+
 
                 new_idx = self.df.index.max() + 1
                 self.df.loc[new_idx] = new_row
@@ -274,7 +274,7 @@ class DBDataframe_TimeFrame:
                 #    logger.info(f">>  {self.df}")
 
                 await self.on_row_added(row_data)
-                
+
                 await self.on_df_last_added(self.timeframe,symbol,new_row)#self.get_last_rows())
             except:
                 logger.error(f"ERR", exc_info=True)
@@ -298,7 +298,7 @@ class DBDataframe_TimeFrame:
 
             # 2) trova la nuova ultima riga del symbol
             symbol_rows = self.df.index[self.df["symbol"].eq(symbol)]
-     
+
             new_last_idx = symbol_rows[-1]
             self.last_index_by_symbol[symbol] = new_last_idx
 
@@ -316,7 +316,7 @@ class DBDataframe_TimeFrame:
                     #await self.on_df_last_added(self.timeframe,self.get_last_rows())
                     await self.on_df_last_added(self.timeframe,symbol)#self.get_last_rows())
 
-           
+
                 #for s in self.on_df_last_added._handlers:
                 #    await self.submit_df_event(s,self.timeframe,self.get_last_rows())
 
@@ -327,11 +327,11 @@ class DBDataframe_TimeFrame:
 
             if ticker["tf"] == self.timeframe:
                 await self._on_candle_receive(ticker)
-                                    
+
         except:
             logger.error(f"ERROR {ticker}", exc_info=True)
 
-    
+
     async def on_1m_row_added(self,row):
         symbol = row['symbol']
         df1 = self.db_1m.dataframe(symbol)
@@ -370,7 +370,7 @@ class DBDataframe_TimeFrame:
             #logger.info(f"ALIGN PRIMA \n{d.tail(5)}")
             #logger.info(f"ALIGN DOPO \n{df.tail(5)}")
 
-            if ( len(df["timestamp"])> 2  and len(df) > 2  and  len(d) > 0 and df.iloc[-1]["timestamp"]> d.iloc[-1]["timestamp"]) : 
+            if ( len(df["timestamp"])> 2  and len(df) > 2  and  len(d) > 0 and df.iloc[-1]["timestamp"]> d.iloc[-1]["timestamp"]) :
                 #logger.info("UPDATE")
 
                 new_row = df.iloc[[-1]].reindex(columns=self.df.columns)
@@ -401,7 +401,7 @@ class DBDataframe_TimeFrame:
 
         #    await self._on_candle_receive_raw(candle_5m)
 
-    
+
 
     async def _on_symbols_update(self, symbols,to_add,to_remove):
         #logger.info(f"DB reset symbols {symbols} {self.timeframe}")
@@ -411,7 +411,7 @@ class DBDataframe_TimeFrame:
             if rem in  self.last_index_by_symbol:
                 if self.timeframe == "1m":
                     logger.info(f"REMOVE SYMBOL {rem}")
-                del  self.last_index_by_symbol[rem] 
+                del  self.last_index_by_symbol[rem]
                 self.df = self.df[self.df["symbol"] != rem]
 
                 #await self.main_df.on_symbol_removed(self,rem)
@@ -423,7 +423,7 @@ class DBDataframe_TimeFrame:
             count = len(self.df [self.df ["symbol"] == symbol])
             if count != 0:
                 raise Exception(f"Bad db state !!!! {symbol} #{count}")
-            
+
             df_h = await self.load_symbols([symbol])
 
             logger.info(f"SYMBOLs {symbol} {self.timeframe} #{len(df_h)}")
@@ -444,7 +444,7 @@ class DBDataframe_TimeFrame:
                 self.last_index_by_symbol[symbol] = symbol_rows[-1]
             else:
                 logger.error(f"!!!! Rows not found {symbol}")
-        
+
         #if self.timeframe == "1m":
         if len(to_add)>0 or len (to_remove)>0:
             logger.info(f"SYMBOL BOOT  {self.last_index_by_symbol} \n{self.df.tail(2) }")
@@ -463,10 +463,10 @@ class DBDataframe_TimeFrame:
         else:
             cp =  self.df.copy()
             return cp[cp["symbol"]== symbol]
-            
+
     def dump(self,symbol=""):
         return f"{self.dataframe(symbol)}"
-    
+
 ################################################################
 
 class DBDataframe:
@@ -482,14 +482,14 @@ class DBDataframe:
         #self.scheduler = Scheduler()
 
         #self.scheduler.schedule_every( self.config["scanner"]["update_time"], self.update_scanner)
-    
-    
+
+
     async def task_update_scanner(self):
         if self.config["live_service"]["enabled"]:
             logger.info(f"update_scanner {self}! {time.ctime()}")
 
             #await self.fetcher.scanner()
-           
+
     async def bootstrap(self):
         logger.info(f"DB BOOTSTRAP")
         try:
@@ -500,7 +500,7 @@ class DBDataframe:
 
             logger.info(f"DB BOOTSTRAP READY")
 
-            
+
             self.scheduler = AsyncScheduler()
             #self.scheduler.schedule_every( self.config["scanner"]["update_time"], self.task_update_scanner)
 
@@ -510,19 +510,19 @@ class DBDataframe:
             else:
                 await self.fetcher.on_update_symbols()
             '''
-            
+
             #leggo dal db l'esistente
            # await self.db_dataframe("10s").bootstrap()
             await self.db_dataframe("1m").bootstrap()
             await self.db_dataframe("5m").bootstrap()
-            #await self.db_dataframe("15m").bootstrap()
+            await self.db_dataframe("15m").bootstrap()
             await self.db_dataframe("1h").bootstrap()
             await self.db_dataframe("1d").bootstrap()
         except:
             logger.error("BOOT ERROR" , exc_info=True)
 
     async def tick(self):
-       
+
         await self.scheduler.tick()
 
         for x,v in self.map.items():
@@ -533,9 +533,9 @@ class DBDataframe:
     def db_dataframe(self,timeframe)-> DBDataframe_TimeFrame:
         if not timeframe in self.map :
             self.map[timeframe] = DBDataframe_TimeFrame(self,timeframe)
-        
+
         return self.map[timeframe]
 
     def dataframe(self,timeframe,symbol="")-> pd.DataFrame:
         return self.db_dataframe(timeframe).dataframe(symbol)
-        
+

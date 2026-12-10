@@ -8,8 +8,10 @@
 		"live_mode" : true,
 		"mulo_REST": "http://192.168.1.100:4000",
 		"mulo_WS": "ws://192.168.1.100:4000/ws/tickers",
+        "mulo_REST1": "http://127.0.0.1:4000",
+		"mulo_WS1": "ws://127.0.0.1:4000/ws/tickers",
 		"telegram_order_messages" : true
-		
+
 	},
 	"instruments":{
 		"stock_update_days" : 7
@@ -46,9 +48,9 @@
 	{
 		"shapshot_time" : 10
 	},
-	
+
 	"stategies":[
-	
+
 			{
 			   "module": "trade_strategy_BI_1D",
 				"class" : "BackStrategyIB_1D",
@@ -60,7 +62,7 @@
                     "volume_min_filter" :1000000
 
 				}
-			},	
+			},
 
 			{
 			   "module": "trade_strategy_IB",
@@ -73,7 +75,7 @@
                     "volume_min_filter" :1000000
 
 				}
-			},	
+			},
 			{
 			   "module": "trade_strategy_IB_1",
 				"class" : "TradeStrategyIB1",
@@ -85,7 +87,7 @@
                     "volume_min_filter" :1000000
 
 				}
-			},	
+			},
 				{
 			   "module": "trade_strategy_IB_15",
 				"class" : "TradeStrategyIB15",
@@ -100,7 +102,7 @@
                      "max_back_steps" : 672
 
 				}
-			},			
+			},
 				{
 			   "module": "trade_strategy_IB_15_info",
 				"class" : "TradeStrategyIB15_info",
@@ -115,7 +117,25 @@
                      "max_back_steps" : 672
 
 				}
-			},	
+			},
+            {
+			   "module": "back_strategy_BI_1H",
+				"class" : "BackStrategyBI_1H",
+				"timeframe" : "15m",
+				"enabled" : true,
+				"scope" : "PAPER",
+				"params" :
+				{
+                  	 "gain_perc" : 15,
+					 "min_day_gain" : 0,
+                    "min_day_volume" :100000,
+                    "stop_loss" :2,
+					"smooth_thresold": 20,
+					"smooth_trend_inc" : 3,
+					"sma" : 20,
+					"min_5_volume" : 10000
+				}
+			},
 			{
 			   "module": "back_strategy_BI_1H",
 				"class" : "BackStrategyIB_1H",
@@ -133,7 +153,7 @@
 					"sma" : 20,
 					"min_5_volume" : 1000
 				}
-			},		
+			},
 
 		{
 			   "module": "back_strategy_BI_15_4",
@@ -149,13 +169,13 @@
                      "max_back_steps" : 672
 
 				}
-			},	
-			
+			},
+
 		{
 			   "module": "meta_strategy",
 				"class" : "MetaStrategy",
 				"timeframe" : "1m",
-				"enabled" : false,
+				"enabled" : true,
 				"params" :
 				{
 				}
@@ -170,7 +190,7 @@
 				}
 		}
 	],
-	
+
 
 	"live_service":
 	{
@@ -200,14 +220,14 @@
 					}
 				],
 				"types": "TOP_PERC_GAIN|TOP_PERC_LOSE|HOT_BY_PRICE_RANGE|TOP_VOLUME_RATE|HIGH_OPEN_GAP|LOW_OPEN_GAP|TOP_TRADE_RATE|MOST_ACTIVE|HIGH_OPEN_GAP|HIGH_PRICE",
-				"profiles": 
+				"profiles":
 				[
 					{
 						"name" : "GAIN",
 						"instrument": "STK",
 						"location": "STK.NASDAQ",
 						"type": "TOP_PERC_GAIN",
-						"filter": 
+						"filter":
 						{
 							"price_min": 0.8,
 							"price_max": 20,
@@ -220,7 +240,7 @@
 						"instrument": "STK",
 						"location": "STK.NASDAQ",
 						"type": "TOP_PERC_LOSE",
-						"filter": 
+						"filter":
 						{
 							"price_min": 0.5,
 							"price_max": 5,
@@ -233,7 +253,7 @@
 						"instrument": "STK",
 						"location": "STK.NASDAQ",
 						"type": "TOP_VOLUME_RATE",
-						"filter": 
+						"filter":
 						{
 							"price_min": 0.8,
 							"price_max": 20,
@@ -282,5 +302,5 @@
 				}
 	}
 
-		
+
 }
