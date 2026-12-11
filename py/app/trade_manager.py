@@ -5,7 +5,7 @@ import logging
 import json
 import pandas as pd
 from dataclasses import dataclass
-from config import DB_FILE,CONFIG_FILE
+from config import CONFIG_FILE#DB_FILE
 from utils import MyEvent, convert_json
 from props_manager import PropertyManager
 #from mulo_client import MuloClient
@@ -15,7 +15,7 @@ logger.setLevel(logging.DEBUG)
 
 def calc_percent( from_price, to_price):
         return ((to_price-from_price) / from_price) * 100
-    
+
 #@dataclass
 class TradeOrder:
     symbol: str
@@ -28,14 +28,14 @@ class TradeOrder:
     take_profit: float
     # ui setup
     quantity : float
-    
+
     # computed
     total_price_usd : float
     loss_usd : float
     profit_usd : float
 
     def __init__(self, data: dict):
-            
+
             self.symbol=data["symbol"]
             self.timeframe=data["timeframe"]
             self.type=data["type"]
@@ -47,7 +47,7 @@ class TradeOrder:
             self.total_price_usd=None
             self.loss_usd=None
             self.profit_usd=None
-    
+
     def to_dict(self) -> dict:
         return {
             "symbol": self.symbol,
@@ -63,10 +63,10 @@ class TradeOrder:
             "loss_usd" : self.loss_usd ,
             "profit_usd" : self.profit_usd
         }
-    
+
     def __str__(self) -> str:
         return str(self.to_dict())
-        
+
     def __repr__(self) -> str:
        return str(self.to_dict())
 
@@ -109,7 +109,7 @@ class TradeManager:
                  self.fill_computed(order)
                  await renderPage.send({"type":"props", "path": path, "value":order.to_dict() })
             pass
-    
+
     def fill_computed(self, order: TradeOrder):
         order.total_price_usd  = order.quantity * order.price
         if (order.stop_loss!=0):
@@ -122,7 +122,7 @@ class TradeManager:
     async  def update_order(self,symbol, timeframe,data)-> TradeOrder:
         self.client.execute("DELETE FROM trade_marker WHERE symbol=%s",
             (symbol,))
-        
+
         order =TradeOrder(data)
         self.fill_computed(order)
         self.client.execute("""
@@ -133,7 +133,7 @@ class TradeManager:
                 timeframe,
                 json.dumps(order.to_dict())
             ))
-        
+
         await self.on_trade_changed(order)
 
         return order
@@ -141,11 +141,11 @@ class TradeManager:
     async  def add_order(self,symbol, timeframe,data)-> TradeOrder:
         self.client.execute("DELETE FROM trade_marker WHERE symbol=%s ",
             (symbol,))
-        
-        logger.info(f"add_order {symbol} {timeframe} {data}")   
+
+        logger.info(f"add_order {symbol} {timeframe} {data}")
 
         order =None
-        
+
         if data["type"] =="bracket":
              order = await self.add_order_bracket(symbol, timeframe,data,"bracket")
         if data["type"] =="tp_sl":
@@ -153,7 +153,7 @@ class TradeManager:
         if data["type"] =="breakout_no_slippage":
              order = await self.add_single(symbol, timeframe,data)
 
-        if order:     
+        if order:
             self.client.execute("""
                 INSERT INTO trade_marker (symbol, timeframe,  data)
                 VALUES (%s, %s, %s)
@@ -163,10 +163,10 @@ class TradeManager:
                 json.dumps(order.to_dict())
             ))
         return order
-    
+
     async def  add_single(self,symbol, timeframe,data)-> TradeOrder:
-    
-        logger.info(f"add_single {symbol} {timeframe} {data} ")       
+
+        logger.info(f"add_single {symbol} {timeframe} {data} ")
         type = data["type"]
         order = TradeOrder({
              "symbol" : symbol,
@@ -177,18 +177,18 @@ class TradeManager:
              "price" : data["price"],
              "price_op" :data["price_op"], # ">" if type =="buy-above" else "<",
              "quantity" : data["quantity"]
-        })             
+        })
         self.fill_computed(order)
         return order
-         #return await self.add_order_bracket(symbol, timeframe,price,"sl_tp")    
+         #return await self.add_order_bracket(symbol, timeframe,price,"sl_tp")
     ###
 
     ###
     async def  add_tp_sl(self,symbol, timeframe,data)-> TradeOrder:
         #TODO
-        #quantity = self.props.get("symbols."+symbol+".quantity",100)  
+        #quantity = self.props.get("symbols."+symbol+".quantity",100)
 
-        logger.info(f"add_sl_tp {symbol} {timeframe} {data} ")       
+        logger.info(f"add_sl_tp {symbol} {timeframe} {data} ")
 
         #loss_per_trade = self.loss_per_trade()
 
@@ -196,11 +196,11 @@ class TradeManager:
 
 
         #stop_loss = price - price_for_action_diff
-       
+
         #take_profit = price + ( price -stop_loss ) * self.props.get("trade.rr")
 
         #gger.info(f"min {min_l} max {max_h}")
- 
+
         order = TradeOrder({
              "symbol" : symbol,
              "timeframe" : timeframe,
@@ -213,12 +213,12 @@ class TradeManager:
         })
         self.fill_computed(order)
         return order
-         #return await self.add_order_bracket(symbol, timeframe,price,"sl_tp")    
+         #return await self.add_order_bracket(symbol, timeframe,price,"sl_tp")
     ###
 
     async def  add_order_bracket(self,symbol, timeframe,data,stype)-> TradeOrder:
         #last_candles_count = 10
-        
+
         '''
         df_last_data = await self.client.ohlc_data(symbol,timeframe)
         df_last_data["datetime"] = (
@@ -231,7 +231,7 @@ class TradeManager:
         min_l = df_last_data.tail(last_candles_count)["l"].min()
         stop_loss=min_l
         '''
-     
+
         #loss_percent = calc_percent(price,stop_loss )
         #tp_percent = loss_percent * self.props.get("trade.rr")
         #take_profit= price + price * tp_percent
@@ -253,15 +253,15 @@ class TradeManager:
         self.fill_computed(order)
         return order
 
-    async def delete_order(self,symbol,timeframe):    
-         
+    async def delete_order(self,symbol,timeframe):
+
         await self.on_trade_deleted(symbol,timeframe)
-         
+
         self.client.execute("DELETE FROM trade_marker WHERE symbol=%s AND timeframe=%s",
             (symbol, timeframe))
 
 ###############################
-#     
+#
 
 if __name__ =="__main__":
 
@@ -280,12 +280,12 @@ if __name__ =="__main__":
     t = TradeManager(config, client,p)
     print(p.get(""))
     #p.save()
-    
+
     async def test():
         order = await t.add_order("NVDA","10s", {"price" : 180 ,"type" : "bracket"})
-        print(order.to_dict())     
+        print(order.to_dict())
 
     asyncio.run(test())
-   
-    
+
+
     #print(t.trade_risk())

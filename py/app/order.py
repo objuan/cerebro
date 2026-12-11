@@ -16,7 +16,7 @@ import logging
 import json
 import math
 import sqlite3
-from config import DB_FILE,CONFIG_FILE,BINANCE_MODE
+from config import CONFIG_FILE,BINANCE_MODE#DB_FILE
 from utils import convert_json
 from renderpage import WSManager
 from balance import Balance, PositionTrade
@@ -42,7 +42,7 @@ def format_qty(qty, step_size):
 
 def format_price(price, tick_size):
     import math
-    
+
     d_tick_size = Decimal(tick_size)
     precision = len(tick_size.split(".")[1])
     price = math.floor(price / d_tick_size) * d_tick_size
@@ -58,7 +58,7 @@ class OrderManager:
 
     async def bootstrap(self,ib):
         pass
-    
+
     def close_order_from_external(self, symbol,action):
         logger.info(f"close_order_from_external {symbol}")
 
@@ -69,11 +69,11 @@ class OrderManager:
         data = {"trade_id": trade_id, "orderId": trade_id, "symbol": symbol, "exchange": "BINANCE", "action":action, "orderType": "MARKET", "totalQuantity": 0, "lmtPrice": 0.0, "status": "Filled", "filled": True, "remaining": 0.0, "avgFillPrice": 0.011733, "lastFillPrice": 0, "log": log}
 
         ser = json.dumps(data)
-        
+
         self.client.execute(f'''INSERT INTO  {self.order_table} (trade_id, symbol, side,status, event_type, data)
                     VALUES (%s, %s, %s, %s, %s,%s)''',
                 (trade_id, symbol,action, "Filled","STATUS",ser))
-         
+
 
     async def _addOrder(self,data,type):
         #data =  trade_to_dict(trade)
@@ -81,9 +81,9 @@ class OrderManager:
         ser = json.dumps(data)
 
         # 🔍 Controllo duplicato
-        exists = self.client.get_df(f'''SELECT 1 FROM  {self.order_table} 
-                    WHERE trade_id=%s AND symbol=%s AND side=%s 
-                    AND status=%s AND event_type=%s AND data=%s 
+        exists = self.client.get_df(f'''SELECT 1 FROM  {self.order_table}
+                    WHERE trade_id=%s AND symbol=%s AND side=%s
+                    AND status=%s AND event_type=%s AND data=%s
                     LIMIT 1''',
                     (data["trade_id"],
                     data["symbol"],
@@ -92,7 +92,7 @@ class OrderManager:
                     type,
                     ser))
 
-        
+
         if len(exists)>0:
             logger.info("Duplicate order detected → skipping insert & event")
             return  # 🚫 STOP: niente insert e niente send
@@ -100,17 +100,17 @@ class OrderManager:
         self.client.execute(f'''INSERT INTO  {self.order_table} (trade_id, symbol, side,status, event_type, data)
                     VALUES (%s, %s, %s, %s, %s,%s)''',
                 (data["trade_id"], data["symbol"],action, data["status"],type,ser))
-        
+
         #if self.ws:
             #data["type"] = "ORDER"
         ser = json.dumps(data)
         await self.client.send_order_event("ORDER",
-                 { "trade_id": data["trade_id"], 
+                 { "trade_id": data["trade_id"],
                     "symbol":data["symbol"],
                     "status" :data["status"],
-                    "event_type":type,  
+                    "event_type":type,
                     "timestamp" :datetime.now().strftime("%Y-%m-%d %H:%M:%S") ,
-                    "data" : data 
+                    "data" : data
                    }
                  )
 
@@ -122,7 +122,7 @@ class OrderManager:
                 await self.client.send_trade_event("POSITION_TRADE",msg)
                 if self.strategyManager:
                     await self.strategyManager.on_live_trade_event("POSITION_TRADE",self.getLastTrade(data["symbol"]))
-            
+
         if action =="SELL" and data["status"] =="Filled" and type=="STATUS":
                 if self.getLastTrade(data["symbol"]):
                     msg = { "data" :self.getLastTrade(data["symbol"]).to_dict()}
@@ -135,23 +135,23 @@ class OrderManager:
     ####################################
 
     def getTradeByTradeID(self,trade_id)-> PositionTrade:
-        
+
         df = self.client.get_df(f"""
-                select * from  {self.order_table} 
-                WHERE trade_id = '{trade_id}' 
+                select * from  {self.order_table}
+                WHERE trade_id = '{trade_id}'
                 AND status = 'Filled' AND event_type = 'STATUS'
-                order by id desc 
+                order by id desc
                 LIMIT 10
                 """)
-        
+
         trades = self.rebuild_trades(df)
-        
+
         #PositionTrade
         if len(trades)>0:
             return trades[-1]
         else:
             return None
-        
+
 
     def rebuild_trades(self, df) -> List[PositionTrade]:
         trades = []
@@ -183,7 +183,7 @@ class OrderManager:
                         if "fee" in l:
                             comm+= l["fee"]
                 else:
-                    df = self.client.get_df(f""" select * from ib_order_commissions  
+                    df = self.client.get_df(f""" select * from ib_order_commissions
                         WHERE trade_id = '{trade_id}'  """)
                     if len(df)>0:
                         pnl = + df.iloc[0]["pnl"]
@@ -195,7 +195,7 @@ class OrderManager:
                         trades.append(current)
 
                     current.appendBuy(price, size, unix_time,pnl,comm)
-                    
+
                 elif side == "SELL":
                     if current is not None:
                         current.appendSell(price, size, unix_time,pnl,comm)
@@ -206,9 +206,9 @@ class OrderManager:
         #logger.info(f"trades {len(trades)}")
         return trades
 
-    
+
     def getTradeHistory(self,symbol, limit=10)-> List[PositionTrade]:
-        
+
         if symbol:
 
             df = self.client.get_df(f"""
@@ -263,24 +263,24 @@ class OrderManager:
 
                 ORDER BY o.symbol ASC, o.id DESC
             """)
-                
+
         trades = self.rebuild_trades(df)
-        
+
         #PositionTrade
 
         return trades
-    
+
     def getLastTrade(self,symbol,limit=10)-> PositionTrade:
-        
+
         df = self.client.get_df(f"""
-                select * from  {self.order_table} 
+                select * from  {self.order_table}
                 WHERE SYMBOL = '{symbol}' AND status = 'Filled' AND event_type = 'STATUS'
-                order by id desc 
+                order by id desc
                 LIMIT {limit}
                 """)
-        
+
         trades = self.rebuild_trades(df)
-        
+
         #PositionTrade
         if len(trades)>0:
             return trades[-1]
@@ -289,20 +289,20 @@ class OrderManager:
 
     def getLastTrades(self,symbol,ds_from,ds_to)-> PositionTrade:
         q = f"""
-                select * from  {self.order_table} 
+                select * from  {self.order_table}
                 WHERE SYMBOL = '{symbol}' AND status = 'Filled' AND event_type = 'STATUS'
-                AND timestamp >= '{ds_from}' AND timestamp <= '{ds_to}' 
-                order by id desc 
-              
+                AND timestamp >= '{ds_from}' AND timestamp <= '{ds_to}'
+                order by id desc
+
                 """
-        
+
         df = self.client.get_df(q)
 
         #print(q)
         #exit(0)
-        
+
         trades = self.rebuild_trades(df)
-        
+
         return trades
 
 
@@ -313,14 +313,14 @@ class OrderManager:
 
     async def smart_sell_limit(self,symbol,totalQuantity,ticker):
         pass
-    
+
     def sell_all(self,symbol):
         self._sell(symbol,100)
 
     def sell(self,symbol,perc):
         pass
-        
-         
+
+
     #####
 
     async def onTicker(self,symbol,lastPrice):
@@ -329,21 +329,21 @@ class OrderManager:
     async def batch(self):
         while True:
             await asyncio.sleep(1)
-            
+
 
     ib=None
     #ws :WSManager = None
     task_orders = []
 
     tick_cache = {}
-    
+
 
     def __init__(self,config,client):
         self.config=config
         self.client=client
-        self.lastError="" 
+        self.lastError=""
         self.sym_mode = config["live_service"]["mode"] =="sym"
-        
+
         self.exec_to_order = {}
         self.order_commissions = {}
         self._last_call_time = {}  # {symbol: timestamp}
@@ -366,16 +366,16 @@ class OrderManager:
     def buy_limit(self,symbol,totalQuantity,lmtPrice):
         self._order_limit(symbol,"BUY",totalQuantity,lmtPrice)
 
- 
+
     async def smart_buy_limit(self,symbol,totalQuantity,ticker):
         return await self._smart_limit(symbol, "BUY",totalQuantity, ticker)
-       
+
     async def smart_sell_limit(self,symbol,totalQuantity,ticker):
         return  await self._smart_limit(symbol, "SELL",totalQuantity, ticker)
-     
+
     async def smart_buy_market(self,symbol,totalQuantity,ticker):
         return await self._smart_market(symbol, "BUY",totalQuantity, ticker)
-  
+
     async def smart_sell_market(self,symbol,totalQuantity,ticker):
         return await self._smart_market(symbol, "SELL",totalQuantity, ticker)
 
@@ -393,11 +393,11 @@ class OrderManager:
 
     async def _smart_limit_sym(self,symbol,op, totalQuantity,ticker):
         logger.info(f"SMART SYM {op} LIMIT ORDER {symbol} q:{totalQuantity}")
-      
+
         if True:#self.ws:
             #data["type"] = "ORDER"
             trade_id = 614261832
-            
+
             data = {
                 "trade_id": trade_id,
                 "orderId": 2018,
@@ -441,11 +441,11 @@ class OrderManager:
             await self.client.send_order_event("ORDER",
                 { "trade_id": trade_id, "symbol":symbol,
                     "status" :"Filled",
-                    "event_type": "STATUS",  
+                    "event_type": "STATUS",
                     "timestamp" :datetime.now().strftime("%Y-%m-%d %H:%M:%S") ,
-                     "data" : data 
+                     "data" : data
              }  )
-            
+
             '''
             await self.ws.broadcast(
                 {"type": "ORDER", "trade_id": trade_id, "symbol":symbol,
@@ -467,7 +467,7 @@ class OrderManager:
             await asyncio.sleep(1)
     '''
     async def send_order_event(self,type, data):
-       
+
         try:
             #self.client.send_event("order", )
             logger.info(f"SEND t: {type} data: {data}")

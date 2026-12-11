@@ -34,7 +34,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi import WebSocket, WebSocketDisconnect
 util.startLoop()  # uncomment this line when in a notebook
-from config import DB_FILE,CONFIG_FILE,TF_SEC_TO_DESC
+from config import CONFIG_FILE,TF_SEC_TO_DESC#DB_FILE
 from market import *
 from utils import datetime_to_unix_ms,sanitize,floor_ts
 from company_loaders import *
@@ -44,6 +44,7 @@ from balance import Balance
 from order_task import OrderTaskManager
 from mulo.mulo_job import MuloJob
 import pymysql
+#from yahoo import Yahoo
 
 use_yahoo=False
 
@@ -55,28 +56,28 @@ class ScannerResult:
          return f"FUNDAMENTALS \n {self.df_fundamentals} SYMBOLS\n{self.df_symbols}"
 
 class Scanner:
-        
+
     def __init__(self,ib,config,fetcher,ms:MarketService):
         self.ib=ib
         self.market = ms.getMarket("AUTO")
         self.config=config
         self.fetcher=fetcher
-    
+
 
     def display_with_stock_symbol(self,scanData):
         df = util.df(scanData)
         df["contract"] = df.apply( lambda l:l['contractDetails'].contract,axis=1)
-        df["symbol"] = df.apply( lambda l:l['contract'].symbol,axis=1)        
+        df["symbol"] = df.apply( lambda l:l['contract'].symbol,axis=1)
         return df[["rank","contractDetails","contract","symbol"]]
 
     async def do_scanner(self, name)-> pd.DataFrame:
- 
+
             #offline_mode = "offline_mode" in cfg and cfg["offline_mode"] =="true"
 
             logger.debug(f'SCANNING DATAS ... ')
 
             zone = self.market.getCurrentZone()
-            
+
             logger.info(f'MARKET ZONE {zone}')
 
             if self.config["live_service"]["mode"]=="offline":
@@ -88,7 +89,7 @@ class Scanner:
                     df_stocks = self.fetcher.get_df(f"select * from STOCKS where symbol='{symbol}'")
                     if len(df_stocks)!=0:
                         items.append({"symbol": symbol, "conid":df_stocks.iloc[0]["ib_conid"],"listing_exchange":df_stocks.iloc[0]["exchange"] })
-                #conn.close()   
+                #conn.close()
                 df = pd.DataFrame(
                     [(o["symbol"], o["conid"], o["listing_exchange"]) for o in items],
                     columns=["symbol", "conidex","listing_exchange"]
@@ -102,7 +103,7 @@ class Scanner:
                     selected_profile = prof
                 if prof["name"] == name:# and zone == MarketZone.PRE:
                     selected_profile = prof
-            
+
             logger.info(f'selected_profile ...{selected_profile}')
 
             sub = ScannerSubscription(
@@ -121,7 +122,7 @@ class Scanner:
                     sub.abovePrice = filter["price_min" ]
                 if "price_max" in filter:
                     sub.belowPrice = filter["price_max" ]
-                
+
                 # numero di azioni
                 # È il volume giornaliero cumulato del titolo nel momento in cui lo scanner gira.
                 if "min_volume" in filter:
@@ -166,26 +167,32 @@ class Scanner:
                 run_time = int(_time.time() * 1000)
                 #run_time = int(_time.time() )
                 #ds_run_time  = datetime.utcnow().isoformat()
-                
+
                 #logger.info(display_with_stock_symbol(scanData)["symbol"])
 
-                symbols = [] 
+                symbols = []
                 for contract, details in self.display_with_stock_symbol(scanData)[["contract", "contractDetails"]].values:
                     if contract.conId!=0:
                         symbols.append(contract.symbol)
 
 
-                logger.info(f"find df_fundamentals \n{symbols}")
-                df_fundamentals = await Yahoo(DB_FILE, self.config).get_float_list(symbols)
 
-                #scarto stocks senza float 
+                logger.info(f"find df_fundamentals \n{symbols}")
+                #df_fundamentals = await Yahoo.get_float_list(symbols)
+                df_fundamentals =await CompanyUtils(self.fetcher,self.config).get_float_list(symbols)
+
+
+                #scarto stocks senza float
                 for _, row in df_fundamentals.iterrows():
                     discard=""
 
-                    if not  row["float"] :
+                   # logger.info(f"Processing row for symbol: {row}")
+
+                    if not  row["float_shares"] :
                         discard = (f"DISCARD NOT FLOAT STOCK : {row['symbol']}")
+
                     else:
-                        float = int(row["float"])
+                        float = int(row["float_shares"])
                         #logger.info(f"{row['symbol']} = {float} [{float_min} {float_max}]")
                         if float < float_min:
                              discard = (f"DISCARD FLOAT MIN : {row['symbol']}")
@@ -193,24 +200,24 @@ class Scanner:
                              discard = (f"DISCARD FLOAT MAX : {row['symbol']}")
 
                     if discard!="":
-                        #logger.warning(discard)
+                        logger.warning(discard)
 
                         for i,m in  enumerate(symbols):
                             #e = self.monitor[row['symbol']]
                             if m == row['symbol']:
-                                del symbols[i]                
+                                del symbols[i]
                                 break
 
-                # filtro df_fundamentals                  
+                # filtro df_fundamentals
                 mask = df_fundamentals.apply(
-                    lambda row: not not row["float"],
+                    lambda row: not not row["float_shares"],
                     axis=1
                     )
                 df_fundamentals = df_fundamentals[mask]
-                
+
                 # filtro float
 
-    
+
 
                 pos=0
                 data = []
@@ -218,12 +225,12 @@ class Scanner:
                 #for row in display_with_stock_symbol(scanData).iterrows():
                 for contract, details in self.display_with_stock_symbol(scanData)[["contract", "contractDetails"]].values:
                         pos=pos+1
-                      
+
                         data.append(
                             {
                                 "pos": pos,
                                 "symbol" : contract.symbol,
-                                "conid" : contract.conId, #conidex                                
+                                "conid" : contract.conId, #conidex
                                 "desc:" : contract.description,
                                 "exchange": contract.exchange,
                                 "seType": contract.secType
@@ -232,13 +239,13 @@ class Scanner:
                         ##### stocks
                         df_stocks = pd.read_sql_query(f"select * from STOCKS where symbol='{contract.symbol}'", conn)
                         if len(df_stocks)==0:
-                                
+
                             logger.info(f"CREATE STOCK ..  {contract}")
                             self.fetcher.execute("""
-                                INSERT  INTO stocks (symbol, exchange,ib_conid) VALUES (?,?,?) """, (contract.symbol,contract.exchange,contract.conId))
-                                
+                                INSERT  INTO stocks (symbol, exchange,ib_conid) VALUES (%s, %s, %s) """, (contract.symbol,contract.exchange,contract.conId))
+
                             #conn.commit()
-                            
+
                         sql = f"UPDATE STOCKS SET ib_conid={contract.conId} , currency='{contract.currency}' WHERE symbol ='{contract.symbol}'"
                         self.fetcher.execute(sql)
                         #conn.commit()
@@ -248,10 +255,10 @@ class Scanner:
                                 profile,
                                 strategy,
                                 data
-                            ) VALUES (?,?, ? )
-                        
+                            ) VALUES (%s, %s, %s )
+
                             """
-                        
+
                 self.fetcher.execute(sql, ( name, selected_profile["type"], json.dumps(data)))
                 #conn.commit()
 
@@ -265,18 +272,21 @@ class Scanner:
                 items=[]
                 for symbol in symbols:
                     new_row = {"symbol": symbol}
-                    
+
                     for contract, details in self.display_with_stock_symbol(scanData)[["contract", "contractDetails"]].values:
                         if contract.symbol == symbol:
                             #print(contract)
                             new_row["conid"]=  contract.conId
+                    '''
                     for _, row in df_fundamentals.iterrows():
                         if  row["symbol"]  == symbol:
-                            new_row["listing_exchange"]= row["exchange"] 
-        
+                            new_row["listing_exchange"]= row["exchange"]
+                    '''
+                    new_row["listing_exchange"] = "NYSE"
+
                     items.append(new_row)
 
-                
+
                 #print(items)
                 df = pd.DataFrame(
                     [(o["symbol"], o["conid"], o["listing_exchange"]) for o in items],
@@ -291,7 +301,7 @@ class Scanner:
                 #    df_fundamentals = df_fundamentals [:max_symbols]
 
                 return  df
-        
+
 
 
 ########################################################################
@@ -307,33 +317,32 @@ async def main():
     ib = IB()
 
     live_mode = config["general"]["live_mode"] == "true"
-    port=config["general"]["ib_port_live"] if live_mode else config["general"]["ib_port_paper"]   
+    port=config["general"]["ib_port_live"] if live_mode else config["general"]["ib_port_paper"]
 
 
     ib.connect('127.0.0.1', port, clientId=1)
 
-    ms = MarketService(config)    
+    ms = MarketService(config)
     scanner = Scanner(ib,config,ms)
-   
+
 
     df_symbols = await scanner.do_scanner( "GAIN")
-    
+
     print(df_symbols)
 
     logger.info("DONE")
 
-    
+
 if __name__ =="__main__":
 
     #############
     # Rotazione: max 5 MB, tieni 5 backup
-  
+
     # Console
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
     formatter = logging.Formatter("%(asctime)s - %(levelname)s - " "[%(filename)s:%(lineno)d] \t%(message)s")
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
-    
+
     asyncio.run(main())
-   

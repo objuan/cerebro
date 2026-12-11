@@ -6,7 +6,7 @@ import time
 import logging
 import sqlite3
 from utils import convert_json
-from config import DB_FILE,CONFIG_FILE
+from config import CONFIG_FILE#DB_FILE
 import aiohttp
 import asyncio
 import pandas as pd
@@ -92,20 +92,20 @@ def insert_news(conn, news):
     # Convertiamo il dict in JSON per il campo "data"
     data_json = json.dumps(news, ensure_ascii=False)
 
-    df = get_df("SELECT * FROM news WHERE provider = %s AND guid = %s AND symbol = %s", (   
+    df = get_df("SELECT * FROM news WHERE provider = %s AND guid = %s AND symbol = %s", (
         news["provider"],
         news["guid"],
         news["symbol"],
     ))
 
-    if len(df) == 0: 
-        # cross provider check: se non esiste già una news con lo stesso URL per lo stesso simbolo, allora la inserisco 
-        df = get_df("SELECT * FROM news WHERE  symbol = %s and url == %s", (   
+    if len(df) == 0:
+        # cross provider check: se non esiste già una news con lo stesso URL per lo stesso simbolo, allora la inserisco
+        df = get_df("SELECT * FROM news WHERE  symbol = %s and url == %s", (
                 news["symbol"],
                 news["url"],
             ))
-                
-        if len(df) == 0: 
+
+        if len(df) == 0:
             logger.info(f"INSERT NEWS {news}")
 
             # Parsing date per i campi derivati
@@ -120,12 +120,12 @@ def insert_news(conn, news):
 
                 published_at_sql = dt_local.strftime("%Y-%m-%d %H:%M:%S")
                 #published_at_sql = dt.strftime("%Y-%m-%d %H:%M:%S")
-            
+
             # dt_day = dt.strftime("%Y-%m-%d")
             # dt_hh = dt.strftime("%H")
                 dt_day = str(datetime.now().date())
                 dt_hh = datetime.now().strftime("%H")
-        
+
             except Exception:
                 dt_day = None
                 dt_hh = None
@@ -182,12 +182,12 @@ class NewsProvider:
     def __init__(self,provider,isDateFilter):
         self.provider= provider
         self.isDateFilter=isDateFilter
-       
+
     def getLast(self,symbol):
         df = get_df("""
             SELECT *
             FROM news
-            WHERE provider = %s and  symbol = %s  
+            WHERE provider = %s and  symbol = %s
             ORDER BY published_at DESC
             LIMIT 1
         """, ( self.provider, symbol,))
@@ -222,7 +222,7 @@ class NewsProvider:
             else:
                 from_unix_time = last["published_at"]
             return from_unix_time
-    
+
     async def get_stock_news(self,symbols, limit=20):
         list = []
         for symbol in symbols:
@@ -233,12 +233,12 @@ class NewsProvider:
             list.extend(
                 {**n, "symbol": symbol}
                 for n in news)
-            
+
             logger.info(f"Finnhub_Provider ind {symbol} find #{len(news)}")
 
         #logger.info(f"Finnhub_Provider find #{len(list)}")
         return list
-    
+
     async def get_stock_symbol_news(self,symbol, from_unix_time:int):
         pass
 
@@ -246,10 +246,10 @@ class NewsProvider:
 # filtro per DATA
 class Finnhub_Provider(NewsProvider):
       #https://finnhub.io/dashboard
-    
+
     def __init__(self):
         super().__init__("finnhub",True)
-        
+
 
     async def get_stock_symbol_news(self,symbol,from_unix_time:int):
             dt_utc = datetime.fromtimestamp(from_unix_time, tz=ZoneInfo("UTC"))
@@ -270,7 +270,7 @@ class Finnhub_Provider(NewsProvider):
             r = requests.get(url, params=params).json()
             news = []
             #logger.info(f">> {r}")
-    
+
             for n in r:
                 news.append(
                     normalize_news(
@@ -338,7 +338,7 @@ class Alphavantage_Provider(NewsProvider):
                         n.get("summary"),
                     )
                 )
-           
+
 
         return news
 
@@ -370,16 +370,16 @@ class Benzinga_Provider(NewsProvider):
 ##########################################
 
 class MetaData_Provider(NewsProvider):
-    
+
     def __init__(self,provider,API_TOKEN,BASE_URL):
         super().__init__(provider,False)
-        self.API_TOKEN = API_TOKEN  
-        self.BASE_URL = BASE_URL  
+        self.API_TOKEN = API_TOKEN
+        self.BASE_URL = BASE_URL
 
     #async def get_stock_news(self,symbols, limit=20):
     async def get_stock_symbol_news(self,symbol, from_unix_time:int):
         try:
-            
+
             dt = datetime.fromtimestamp(from_unix_time, tz=timezone.utc)
             formatted = dt.strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -395,7 +395,7 @@ class MetaData_Provider(NewsProvider):
                                 symbols.append(symbol)
 
                         return symbols
-              
+
             #from_unix_time = self.get_scan_begin_at(symbol)
 
             """
@@ -406,7 +406,7 @@ class MetaData_Provider(NewsProvider):
                 "symbols": symbol,#",".join(symbols),
                 "filter_entities": "true",
                 "limit": 50,
-                "published_after" : formatted #2026-02-08T11:10:48 
+                "published_after" : formatted #2026-02-08T11:10:48
             }
 
             async with aiohttp.ClientSession() as session:
@@ -417,17 +417,17 @@ class MetaData_Provider(NewsProvider):
                         return []
 
                     r = await response.json()
-                 
+
                     news=[]
                     for n in r.get("data", []):
 
-                        ##logger.info(f"Add new \n{n}")  
-                        
+                        ##logger.info(f"Add new \n{n}")
+
                         in_symbols = extract_symbols_from_news(n)
-                        logger.info(f"symbols >> {in_symbols}")  
-                 
+                        logger.info(f"symbols >> {in_symbols}")
+
                         for symbol in in_symbols:
-                           
+
                             dt = datetime.fromisoformat(n.get("published_at").replace("Z", "+00:00"))
                             unix_time = int(dt.timestamp())
 
@@ -449,10 +449,10 @@ class MetaData_Provider(NewsProvider):
         except:
             logger.error(f"Errro", exc_info=True)
 
-######### sembrano la stessa cosa 
+######### sembrano la stessa cosa
 
 class StockData_Provider(MetaData_Provider):
-  
+
     def __init__(self):
         super().__init__("stockdata",STOCKDATA_KEY,"https://api.stockdata.org/v1/news/all" )
 
@@ -468,7 +468,7 @@ class NewService:
 
     async def bootstrap(self):
         pass
-    
+
     async def tick(self):
         pass
 
@@ -479,7 +479,7 @@ class NewService:
         return None
     async def scan(self,symbols,onEndHandler=None,force=False):
         pass
-        
+
 #####################
 
 class IB_NewService(NewService):
@@ -507,18 +507,18 @@ class IB_NewService(NewService):
 
                     async def process_news(hh):
                         logger.info(f"GET NEWS AT {hh}")
-                        
+
                         await client.scan_for_news()
 
         scheduler.schedule_at(today_at(t['hh'],0,0),process_news,t['hh'])
                     #scheduler.schedule_every(10,process_news)
         '''
-    
+
     async def tick(self):
         pass
 
     async def on_symbols_update(self,symbols, to_add, to_remove):
-        logger.info(f"NEWS on_symbols_update {symbols} to_add {to_add} to_remove {to_remove}")      
+        logger.info(f"NEWS on_symbols_update {symbols} to_add {to_add} to_remove {to_remove}")
 
         self.symbols = symbols
         await self.scan(to_add)
@@ -541,7 +541,7 @@ class IB_NewService(NewService):
         """, (symbol,))
 
         if len(df)>0:
-            
+
             result = {
                 "Symbol": None,
                 "items": []
@@ -553,7 +553,7 @@ class IB_NewService(NewService):
                         result["Symbol"] = row["symbol"]
 
                     #dt = f"{row['dt_day']} {row['dt_hh']}"
-                    dt = row["published_at"]  
+                    dt = row["published_at"]
 
                     result["items"].append({
                         "date": dt,
@@ -568,11 +568,11 @@ class IB_NewService(NewService):
 
     ###
     async def scan(self,symbols,onEndHandler=None,force=False):
-       
+
 
         min = config["news"]["live_range"]["min"]
         max = config["news"]["live_range"]["max"]
-        
+
         if (config["live_service"]["mode"] =="sym"):
             return
         try:
@@ -583,7 +583,7 @@ class IB_NewService(NewService):
             #logger.info(f"SCAN {_symbols} {min}-{max}")
 
             if (force or (int(hh_str) >= min and int(hh_str)<=max )):
-                
+
                 logger.info(f"NEW SCAN {symbols}")
 
                 if len(symbols)>0:
@@ -601,7 +601,7 @@ class IB_NewService(NewService):
                             logger.error(f"{provider.provider} error ",exc_info=True)
 
                     #conn.close()
-    
+
 
             if onEndHandler:
                 await onEndHandler()
@@ -651,7 +651,7 @@ if __name__ == "__main__":
         #await service.testScan(symbols)
 
        # conn = sqlite3.connect(DB_FILE, isolation_level=None)
-        
+
         #for n in  await Finnhub_Provider().get_stock_news(symbols):
         #    insert_news(conn,n)#
 
@@ -666,7 +666,7 @@ if __name__ == "__main__":
         #    insert_news(conn,n)
 
 
-    
+
 
         #await Finnhub_Provider().get_stock_news(["TSLA"])
 

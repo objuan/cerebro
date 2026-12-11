@@ -2,7 +2,7 @@ import json
 import os
 import sys
 import logging
-
+import pymysql
 print(f"Args: {sys.argv}")
 
 BINANCE_MODE = False
@@ -12,17 +12,30 @@ if len(sys.argv) > 1:
 print(f"BINANCE_MODE: {BINANCE_MODE}")
 
 if not BINANCE_MODE:
-    DB_FILE = "db/crypto.db"
+    #DB_FILE = "db/crypto.db"
     CONFIG_FILE = "config/cerebro.json"
     PROPS_FILE = "config/properties.json"
+    BACK_CONFIG_FILE= ""
+
 else:
-    DB_FILE = "db/binance.db"
+    #DB_FILE = "db/binance.db"
     CONFIG_FILE = "config/binance/cerebro.json"
     PROPS_FILE = "config/binance/properties.json"
     BACK_CONFIG_FILE= "config/binance/back_sessions.json"
 
 
 logger = logging.getLogger(__name__)
+
+def get_db_conn():
+    return pymysql.connect(
+                    host="192.168.1.100",
+                    user="root",
+                    password="alice",
+                    database="finance",
+                    autocommit=True,
+                    charset="utf8mb4",
+                )
+
 
 '''
 TIMEFRAME_UPDATE_SECONDS = {

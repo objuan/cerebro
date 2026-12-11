@@ -5,7 +5,7 @@ from datetime import time as _time
 from zoneinfo import ZoneInfo
 from dataclasses import dataclass
 from typing import Dict, List
-from config import DB_FILE,CONFIG_FILE,BINANCE_MODE
+from config import CONFIG_FILE,BINANCE_MODE #DB_FILE
 from utils import convert_json
 from enum import Enum
 
@@ -103,10 +103,10 @@ class Market:
             self.market.end,
             tzinfo=self.tz
         )
-        
+
     def isLiveZone(self) -> MarketZone:
         return self.getCurrentZone() == MarketZone.LIVE
-    
+
     def getCurrentZone(self) -> MarketZone:
         return self.getZone(datetime.now(rome_zn) )
 
@@ -143,7 +143,7 @@ def parse_time(t: str) -> datetime.time:
 class MarketService:
     def __init__(self,config):
         data = config["markets"]
-        
+
         markets = {}
 
         if not BINANCE_MODE:
@@ -184,7 +184,7 @@ class MarketService:
 
     def getCurrentMarketZone(self,exchange: str) -> MarketZone:
         return self.getMarket(exchange).getZone(datetime.now(ZoneInfo("Europe/Rome")))
-    
+
     def compute_useRTH(self,exchange: str, dt: datetime) -> int:
         zone = self.getMarket(exchange).getZone(dt)
 
@@ -195,7 +195,7 @@ class MarketService:
             return 0
 
         raise RuntimeError("Mercato chiuso: evitare chiamata IB")
-    
+
 ###################
 
 if __name__ =="__main__":

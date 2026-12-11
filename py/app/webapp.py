@@ -1,6 +1,6 @@
 import sys
-if __name__ =="__main__":
-    sys.argv.append("BINANCE")
+#if __name__ =="__main__":
+#    sys.argv.append("BINANCE")
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -137,7 +137,7 @@ logging.getLogger("ib_insync").setLevel(logging.WARNING)
 
 #############
 
-run_mode = config["live_service"].get("mode","sym") 
+run_mode = config["live_service"].get("mode","sym")
 
 #fetcher = MuloJob(DB_FILE,config)
 ms = MarketService(config)          # o datetime.now()
@@ -209,8 +209,8 @@ tradeManager.on_trade_deleted+= OrderTaskManager.on_delete_trade
 
 #layout = Layout(client,db,config)
 #layout.read(DEF_LAYOUT)
-#layout.set_render_page(render_page)   
-#client.on_candle_receive += layout.notify_candles    
+#layout.set_render_page(render_page)
+#client.on_candle_receive += layout.notify_candles
 
 async def _on_partial_candle_receive(candle):
     #logger.info(f"candle {candle}")
@@ -241,14 +241,14 @@ async def _on_ticker_receive(ticker):
 
     #logger.info(f"_on_ticker_receive {ticker}")
     await OrderTaskManager.onTicker(ticker)
-    
+
     await render_page.send({
                    "type" : "ticker",
                    "data": ticker
                })
-    
-      
-client.on_ticker_receive += _on_ticker_receive 
+
+
+client.on_ticker_receive += _on_ticker_receive
 
 # FORZA IL LOOP COMPATIBILE PRIMA DI TUTTO
 if sys.platform == 'win32':
@@ -368,7 +368,7 @@ def index():
     #with open("static/index.html", "r", encoding="utf-8") as f:
     #    return HTMLResponse(f.read())
     return HTMLResponse("OK")
-    
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -376,19 +376,19 @@ def health():
 
 @app.get("/api/ohlc_chart")
 async def ohlc_chart(symbol: str, timeframe: str,  limit: Optional[int] = None):
-    
+
     try:
         if True:#not timeframe in ["1m","5m"]:
             # live test
             if not limit:
                 limit =config["live_service"]["TIMEFRAME_CHART_CANDLES"][timeframe]
-             
+
                 #logger.info(f"limit {limit}")
             df:pd.DataFrame = await client.ohlc_data(symbol,timeframe,limit)
             df = df.dropna()
             #logger.info(df)
             #logger.debug(f"!!!!!!!!!!!! chart {df}")
-            return JSONResponse(df.to_dict(orient="records"))  
+            return JSONResponse(df.to_dict(orient="records"))
         else:
             df1 = db.dataframe(timeframe, symbol)
             #logger.debug(f"{symbol} {timeframe} {df1}")
@@ -434,7 +434,7 @@ def get_fundamentals(symbol:str):
 @app.get("/api/props/find")
 def read_props(path: str):
     data = propManager.get(path)
-   
+
     result = [
         {"path": k, "value": v}
         for item in data
@@ -456,7 +456,7 @@ async def write_props(payload:dict):
         await tradeManager.on_property_changed(k,v(),render_page)
 
     await propManager.set(payload["path"], payload["value"],on_computed_changed)
-    
+
     #for k,val in payload.items():
     #    propManager.setProp(k,val)
     return JSONResponse("ok")
@@ -465,13 +465,13 @@ async def write_props(payload:dict):
 
 @app.post("/api/chart/indicator/save")
 def save_chart_indicator(payload: dict):
-    logger.info(f"SAVE CHART IND {payload}")   
-   
+    logger.info(f"SAVE CHART IND {payload}")
+
     name = payload["name"]
     data = payload["data"]
-      
-    logger.info(f"name {name} data {data}")   
-   
+
+    logger.info(f"name {name} data {data}")
+
     client.execute("""
         INSERT INTO chart_indicator (
             name,
@@ -503,13 +503,13 @@ def list_chart_indicator():
 
 @app.post("/api/chart/painter/save")
 def save_chart_line(payload: dict):
-    logger.info(f"SAVE CHART LINE {payload}")   
+    logger.info(f"SAVE CHART LINE {payload}")
     try:
         symbol = payload["symbol"]
         timeframe = payload["timeframe"]
         guid = payload["guid"]
         data = payload["data"]
-   
+
         df = client.get_df("""
             SELECT guid
             FROM chart_lines WHERE guid =  %s
@@ -517,7 +517,7 @@ def save_chart_line(payload: dict):
         if len(df)>0:
             client.execute("""
                 UPDATE chart_lines set data = %s
-                WHERE guid =  %s         
+                WHERE guid =  %s
             """, (
                 json.dumps(data),
                 guid,
@@ -536,7 +536,7 @@ def save_chart_line(payload: dict):
 
         strategy.on_plot_lines_changed(symbol,timeframe)
         return {"status": "ok"}
-    
+
     except :
         logger.error("Error", exc_info=True)
         raise HTTPException(
@@ -583,7 +583,7 @@ def delete_chart_all(payload: dict  ):
 
     #logger.info(f"DELETE ALL CHART LINES {symbol} {timeframe}")
     client.execute("""
-        DELETE FROM chart_lines WHERE symbol = %s and timeframe= %s   
+        DELETE FROM chart_lines WHERE symbol = %s and timeframe= %s
     """, (symbol,timeframe))
 
     strategy.on_plot_lines_changed(symbol,timeframe)
@@ -597,15 +597,15 @@ def read_chart_lines(symbol: str, timeframe: str):
         WHERE symbol = %s AND timeframe = %s
     """, (symbol, timeframe))
 
-   # logger.info(f"READ CHART LINES {symbol} {timeframe} -> {df} ")    
-    
+   # logger.info(f"READ CHART LINES {symbol} {timeframe} -> {df} ")
+
     return JSONResponse(df.to_dict(orient="records"))
 
 ##############################
 
 @app.post("/api/trade/marker/add")
 async def save_chart_marker(payload: dict):
-    logger.info(f"ADD TRADE  {payload}")   
+    logger.info(f"ADD TRADE  {payload}")
     try:
         symbol = payload["symbol"]
         timeframe = payload["timeframe"]
@@ -620,10 +620,10 @@ async def save_chart_marker(payload: dict):
     except :
         logger.error("ERROR", exc_info=True)
         return  {"status": "ko"}
-    
+
 @app.post("/api/trade/marker/update")
 async def save_chart_marker(payload: dict):
-    logger.info(f"UPDATE TRADE  {payload}")   
+    logger.info(f"UPDATE TRADE  {payload}")
     try:
         symbol = payload["symbol"]
         timeframe = payload["timeframe"]
@@ -638,7 +638,7 @@ async def save_chart_marker(payload: dict):
                 return  {"status": "ko"}
     except :
         logger.error("ERROR", exc_info=True)
-        return  {"status": "ko"}   
+        return  {"status": "ko"}
 
 @app.get("/api/trade/marker/read")
 def read_chart_lines(symbol: str, timeframe: str):
@@ -648,8 +648,8 @@ def read_chart_lines(symbol: str, timeframe: str):
         WHERE symbol = %s AND timeframe = %s
     """, (symbol, timeframe))
 
-    #logger.info(f"READ TRADE MARKER {symbol} {timeframe} -> {df} ")    
-    
+    #logger.info(f"READ TRADE MARKER {symbol} {timeframe} -> {df} ")
+
     if df.empty:
         return JSONResponse({})
     else:
@@ -704,7 +704,7 @@ async def conId(symbol,exchange,currency):
 
     contract = Stock(symbol,exchange,currency)
     ib.qualifyContracts(contract)
-    
+
     logger.info(f"....... {contract.conId}")
     return {"status": "ok" , "data": { "conId" : str(contract.conId)}}
 
@@ -714,10 +714,10 @@ async def get_symbols():
 
 @app.get("/tickers")
 async def get_tickers():
-    offline_mode = run_mode!="live" #:#config["database"]["scanner"]["offline_mode"] 
+    offline_mode = run_mode!="live" #:#config["database"]["scanner"]["offline_mode"]
     data=[]
     for  ticker  in client.ordered_tickers():
-      
+
         if (ticker["ts"]  and  not math.isnan(ticker["last"])) or offline_mode:
             data.append({"symbol": ticker["symbol"], "last": ticker["last"], "bid" : ticker["bid"] , "ask": ticker["ask"],"low": ticker["low"] , "high" : ticker["high"],"volume": ticker["volume"]*100, "ts":   ticker["ts"]/1000 })
     data = sanitize(data)
@@ -772,7 +772,7 @@ async def do_limit_order_buy(symbol, qty):
         logger.error("ERROR", exc_info=True)
         return {"status": "error" }
 
-    
+
 # no nsi ferma %s%s%s%s%s
 @app.get("/order/smart/limit")
 async def do_limit_order(symbol, qty):
@@ -783,7 +783,7 @@ async def do_limit_order(symbol, qty):
     except:
         logger.error("ERROR", exc_info=True)
         return {"status": "error" }
-    
+
 @app.get("/order/buy_at_level")
 async def do_buy_at_level(symbol:str, qty:float,price:float):
     try:
@@ -794,7 +794,7 @@ async def do_buy_at_level(symbol:str, qty:float,price:float):
             await OrderTaskManager.add_at_level(symbol,"buy_at_level", qty,price,"")
         else:
             orderManager.buy_at_level(symbol, qty,price)
-            
+
         return {"status": "ok" }
     except:
         logger.error("ERROR", exc_info=True)
@@ -812,19 +812,19 @@ async def do_bracket(symbol:str,timeframe:str):
         else:
             pass
             #orderManager.buy_at_level(symbol, qty,price)
-            
+
         return {"status": "ok" }
     except:
         logger.error("ERROR", exc_info=True)
         return {"status": "error" }
-   
+
 @app.get("/order/tp_sl/timeframe")
 async def do_tp_sl_timeframe(symbol:str,timeframe:str):
     try:
         logger.info(f"do_tp_sl {symbol} {timeframe} ")
-       
+
         await OrderTaskManager.tp_sl(symbol,timeframe)
-       
+
         return {"status": "ok" }
     except:
         logger.error("ERROR", exc_info=True)
@@ -834,14 +834,14 @@ async def do_tp_sl_timeframe(symbol:str,timeframe:str):
 async def do_tp_sl(symbol:str,price,quantity,stop_loss,take_profit):
     try:
         logger.info(f"do_tp_sl {symbol} {price} {quantity} {stop_loss} {take_profit} ")
-       
+
         await OrderTaskManager._tp_sl(symbol,float(price),float(quantity),float(stop_loss),float(take_profit))
-       
+
         return {"status": "ok" }
     except:
         logger.error("ERROR", exc_info=True)
         return {"status": "error" }
-    
+
 @app.get("/order/single")
 async def do_single(symbol:str,timeframe:str):
     try:
@@ -854,7 +854,7 @@ async def do_single(symbol:str,timeframe:str):
         else:
             pass
             #orderManager.buy_at_level(symbol, qty,price)
-            
+
         return {"status": "ok" }
     except:
         logger.error("ERROR", exc_info=True)
@@ -869,14 +869,14 @@ async def do_sell_at_level(symbol:str, qty:float,price:float,desc:str):
             await OrderTaskManager.add_at_level(symbol,"sell_at_level", qty,price,desc)
         else:
             orderManager.buy_at_level(symbol, qty,price)
-            
+
         return {"status": "ok" }
     except:
         logger.error("ERROR", exc_info=True)
         return {"status": "error" }
 
-    
-    
+
+
 @app.get("/order/sell/market/all")
 async def do_sell_order(symbol):
     try:
@@ -919,10 +919,10 @@ async def get_orders(start: Optional[str] = None):
         #rows = cur.fetchall()
 
         logger.info(f"get orders {start}")
-        
+
         # Ottieni i nomi delle colonne
         #columns = [desc[0] for desc in cur.description]
-        
+
         # Converti in lista di dizionari
         #data = [dict(zip(columns, row)) for row in rows]
         data = df.to_dict(orient="records")
@@ -949,7 +949,7 @@ async def cancel_order(permId: int):
 @app.get("/order/clear_all")
 async def clar_all_orders(symbol: str, type):
     try:
-        
+
         await orderManager.abort_smart(symbol)
 
         await OrderTaskManager.cancel_orderBySymbol(symbol)
@@ -967,8 +967,8 @@ async def clar_all_orders(symbol: str, type):
                 ret = await orderManager.smart_sell_market(symbol,pos.position, client.getTicker(symbol))
 
         #OrderManager.cancel_orderBySymbol(symbol)
-            
-      
+
+
             if not ret:
                 return {"status": "ok", "message": f"Orders cancelled {symbol}"}
             else:
@@ -978,7 +978,7 @@ async def clar_all_orders(symbol: str, type):
     except Exception as e:
         logger.error("ERROR", exc_info=True)
         return {"status": "error", "message": str(e)}
-    
+
 ####################################
 
 @app.get("/order/task/list")
@@ -990,19 +990,19 @@ async def get_task_orders(start: Optional[str] = None,
     try:
 
         if onlyReady:
-            query="""SELECT * FROM task_orders 
+            query="""SELECT * FROM task_orders
             WHERE id IN (
                 SELECT MAX(o.id)
                 FROM task_orders o
                 GROUP BY task_id
             )
             AND status in ('READY', 'STEP')
-            AND ds_timestamp >= %s 
+            AND ds_timestamp >= %s
             """
         else:
             query =f"""
-            SELECT * FROM task_orders 
-            WHERE ds_timestamp >= %s 
+            SELECT * FROM task_orders
+            WHERE ds_timestamp >= %s
             ORDER BY timestamp DESC
             """
 
@@ -1010,28 +1010,28 @@ async def get_task_orders(start: Optional[str] = None,
         #rows = cur.fetchall()
 
         logger.info(f"get task orders {start} {onlyReady}")
-        
+
         # Ottieni i nomi delle colonne
         #columns = [desc[0] for desc in cur.description]
-        
+
         # Converti in lista di dizionari
         #data = [dict(zip(columns, row)) for row in rows]
         data = df.to_dict(orient="records")
-        
+
         return {"status": "ok", "data": data}
     except Exception as e:
         logger.error("ERROR", exc_info=True)
         return {"status": "error", "message": str(e)}
 
 @app.get("/order/task/symbol")
-async def get_task_symbol_orders(symbol:str, 
+async def get_task_symbol_orders(symbol:str,
                                 start: Optional[str] = None,
                           onlyReady: bool = False):
-    
-    all = await get_task_orders(start,onlyReady)  
-    if (all["status"] == "ok"): 
+
+    all = await get_task_orders(start,onlyReady)
+    if (all["status"] == "ok"):
         data = [ x for x in all["data"] if x["symbol"] == symbol]
-        return {"status": "ok", "data": data}   
+        return {"status": "ok", "data": data}
     '''
     if not start:
         today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -1039,20 +1039,20 @@ async def get_task_symbol_orders(symbol:str,
     try:
 
         if onlyReady:
-            query="""SELECT * FROM task_orders 
+            query="""SELECT * FROM task_orders
             WHERE id IN (
                 SELECT MAX(o.id)
                 FROM task_orders o
                 GROUP BY task_id
             )
             AND status =='READY'
-            AND ds_timestamp >= %s 
+            AND ds_timestamp >= %s
             AND SYMBOL = %s
             """
         else:
             query =f"""
-            SELECT * FROM task_orders 
-            WHERE ds_timestamp >= %s 
+            SELECT * FROM task_orders
+            WHERE ds_timestamp >= %s
             AND SYMBOL = %s
             ORDER BY timestamp DESC
             """
@@ -1061,13 +1061,13 @@ async def get_task_symbol_orders(symbol:str,
         rows = cur.fetchall()
 
         logger.info(f"get task orders {start}")
-        
+
         # Ottieni i nomi delle colonne
         columns = [desc[0] for desc in cur.description]
-        
+
         # Converti in lista di dizionari
         data = [dict(zip(columns, row)) for row in rows]
-        
+
         return {"status": "ok", "data": data}
     except Exception as e:
         logger.error("ERROR", exc_info=True)
@@ -1084,7 +1084,7 @@ async def get_report():
 
 @app.get("/api/event/get")
 async def get_events(limit, types:str    ):
-    
+
     try:
         # Query per ottenere l'ultima riga per ogni trade_id con timestamp >= dt_start
         types_list = types.split(',')
@@ -1099,7 +1099,7 @@ async def get_events(limit, types:str    ):
             -- AND ds_timestamp >= datetime('now', 'start of day')
             AND ds_timestamp >= CURDATE()
 
-            ORDER BY id 
+            ORDER BY id
 
             LIMIT %s
         """
@@ -1109,23 +1109,23 @@ async def get_events(limit, types:str    ):
         df = client.get_df(query, params)
         for _, row in df.iterrows():
             d = json.loads(row["data"])
-            d["type"] = row["type"] 
-           
-                           
-            #logger.info(f"event {row['type']} {d}")   
+            d["type"] = row["type"]
+
+
+            #logger.info(f"event {row['type']} {d}")
             await render_page.sendOrder(d)
 
         return {"status": "ok"}
         #return JSONResponse(df.to_dict(orient="records"))
-    
-    
+
+
     except:
         logger.error("ERROR", exc_info=True)
         return {"status": "error"}
 
 @app.get("/api/strategy/get")
 async def get_strategy(limit, types:str    ):
-    
+
     try:
         # Query per ottenere l'ultima riga per ogni trade_id con timestamp >= dt_start
         types_list = types.split(',')
@@ -1153,13 +1153,13 @@ async def get_strategy(limit, types:str    ):
                 df[col] = df[col].astype(str)
 
         return JSONResponse(df.to_dict(orient="records"))
-    
-    
+
+
     except:
         logger.error(df)
         logger.error("ERROR", exc_info=True)
         return {"status": "error"}
-    
+
 ############################
 @app.get("/api/news/update/all")
 async def get_news_all():
@@ -1169,7 +1169,7 @@ async def get_news_all():
         #logger.info("!!!!!!!!!!!!!!!!!!!!!")
     asyncio.create_task(newService.scan(client.symbols,onEndHandler=on_end,force=True))
 
-    
+
     return {"status": "ok" }
 
 @app.get("/api/news/update")
@@ -1197,7 +1197,7 @@ async def get_news(symbol):
 @app.get("/api/news/get")
 async def get_news(symbol):
     return JSONResponse(await newService.find(symbol))
-    
+
 @app.get("/api/news/current")
 async def get_news_current():
   for symbol in client.symbols:
@@ -1211,7 +1211,7 @@ async def get_news_current():
 async def img_proxy(WHERE: str = Query(...)):
     logger.info(f"img_proxy {WHERE}")
 
-    
+
     headers = {
         "User-Agent": "Mozilla/5.0",
         "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
@@ -1235,20 +1235,20 @@ async def img_proxy(WHERE: str = Query(...)):
 
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
-    
+
 @app.post("/api/translate")
 async def translate(payload: dict):
-    #logger.info(f"Translate  {payload}")   
+    #logger.info(f"Translate  {payload}")
     try:
         phrase = payload["phrase"]
-  
+
         txt = GoogleTranslator(source='en', target='it').translate(phrase)
 
         return {"status": "ok", "data" : txt}
-    
+
     except :
         logger.error("ERROR", exc_info=True)
-        return  {"status": "ko"}   
+        return  {"status": "ko"}
 
 
 ###################################
@@ -1257,7 +1257,7 @@ async def translate(payload: dict):
 async def add_to_black(mode,symbol):
     await client.send_cmd("/admin/add_to_black", {"mode": mode, "symbol": symbol})
     return {"status": "ok"}
-    
+
 @app.get("/api/admin/add_to_watch")
 async def add_to_watch(name,type,symbol):
     await client.send_cmd("/admin/add_to_watch", {"name": name,"type":type, "symbol": symbol})
@@ -1272,12 +1272,12 @@ async def clear_day_watch(name,type,symbol):
 async def admin_scan(profile_name):
     await client.send_cmd("/admin/scan",{"profile_name":profile_name})
     return {"status": "ok"}
-   
+
 @app.get("/api/admin/scan/profiles")
 async def admin_scan():
     profiles = config["live_service"]["profiles"]
     return JSONResponse(profiles)
-   
+
 
 #######################
 
@@ -1299,7 +1299,7 @@ async def account_summary():
             "dayTradesRemaining": get_value("DayTradesRemaining"),
         }
         return balance
-    
+
 
     except Exception as e:
         logger.error("ERROR", exc_info=True)
@@ -1322,12 +1322,12 @@ async def account_values():
             if v.tag == "CashBalance" and v.currency == "EUR"
         )
         '''
-        return {"USD" : Balance.cash_usd , "EUR": Balance.cash_eur} 
+        return {"USD" : Balance.cash_usd , "EUR": Balance.cash_eur}
 
     except Exception as e:
         logger.error("ERROR", exc_info=True)
         return {"status": "error", "message": str(e)}
-      
+
 @app.get("/account/positions")
 async def account_positions():
     try:
@@ -1336,7 +1336,7 @@ async def account_positions():
     except Exception as e:
         logger.error("ERROR", exc_info=True)
         return {"status": "error", "message": str(e)}
-    
+
 
 @app.get("/trade/history")
 def trade_history(symbol: str):
@@ -1375,11 +1375,11 @@ async def open_monitor(symbol:str):
         await client._align_data(symbol,"1h")
         await client._align_data(symbol,"1d")
         return {"status": "ok"}
-    
+
     except Exception as e:
         logger.error("ERROR", exc_info=True)
         return {"status": "error", "message": str(e)}
-    
+
 
 ####################
 
@@ -1417,13 +1417,13 @@ async def back_ohlc_chart(symbol: str, timeframe: str,history_id, backTime):
     try:
         #if not back_manager.db:
         #      return JSONResponse({})
-        
+
         query = f""" SELECT dt_from,dt_to from back_session where id={history_id} """
         df = client.get_df(query)
         if len(df)==0:
             return JSONResponse({})
-        
-        
+
+
         dt_from = datetime.strptime(df.iloc[0]["dt_from"], "%Y-%m-%d %H:%M:%S")
         dt_to = datetime.strptime(df.iloc[0]["dt_to"], "%Y-%m-%d %H:%M:%S")
 
@@ -1434,8 +1434,8 @@ async def back_ohlc_chart(symbol: str, timeframe: str,history_id, backTime):
         #end_of_day = datetime.combine(dt_to.date(), datetime.max.time())
         unix_min = int(dt_from.timestamp())*1000
         unix_max = int(dt_to.timestamp())*1000
-        
-     
+
+
 
         df1= client.history_data([symbol],timeframe,since= unix_min,to= unix_max )
         #df1 = back_manager.db.full_dataframe(timeframe, symbol)
@@ -1445,7 +1445,7 @@ async def back_ohlc_chart(symbol: str, timeframe: str,history_id, backTime):
         if backTime =="null":
             backTime = None
 
-            
+
         # ✅ filtro se backTime presente
         if backTime is not None:
             ibackTime = int(backTime)*1000
@@ -1472,7 +1472,7 @@ async def back_ohlc_chart(symbol: str, timeframe: str,history_id, backTime):
     except Exception:
         logger.error("Error", exc_info=True)
         return HTMLResponse("error", 500)
-    
+
 
 @app.get("/back/profiles")
 async def back_get_profiles():
@@ -1490,7 +1490,7 @@ async def back_select_profile(name):
     global back_profile_name
     back_profile_name= name
 
-    backData = back_manager.get_profile_data(name)  
+    backData = back_manager.get_profile_data(name)
     #logger.info(f"load  DATA { backData.to_dict()}")
     await back_manager.select(backData)
 
@@ -1498,7 +1498,7 @@ async def back_select_profile(name):
 
 @app.post("/back/profile/save")
 async def back_save_profile(payload: dict):
-    #logger.info(f"Translate  {payload}")   
+    #logger.info(f"Translate  {payload}")
     try:
         name = payload["name"]
         data = payload["data"]
@@ -1506,11 +1506,11 @@ async def back_save_profile(payload: dict):
         back_manager.save_profile(name,data)
 
         return {"status": "ok"}
-    
+
     except :
         logger.error("ERROR", exc_info=True)
-        return  {"status": "ko"}   
-    
+        return  {"status": "ko"}
+
 @app.get("/back/profile/pre_scan")
 async def back_pre_scan():
     await back_manager.pre_scan()
@@ -1520,45 +1520,45 @@ async def back_execute():
     try:
         #await back_manager.load(backtest)
 
-        backData = back_manager.get_profile_data(back_profile_name) 
+        backData = back_manager.get_profile_data(back_profile_name)
         await back_manager.load(backData)
 
         #await back_manager.load(backData)
 
         await back_manager.start(saveResults=True)
 
-        return  {"status": "ko"}   
+        return  {"status": "ko"}
     except :
         logger.error("ERROR", exc_info=True)
-        return  {"status": "ko"}   
+        return  {"status": "ko"}
 
 @app.get("/back/profile/execute/symbol")
 async def back_execute_symbol(symbol:str):
     try:
-        backData = back_manager.get_profile_data(back_profile_name) 
+        backData = back_manager.get_profile_data(back_profile_name)
         backData.symbols = [symbol]
         await back_manager.load(backData)
         await back_manager.start(saveResults=True)
-        return  {"status": "ko"}   
+        return  {"status": "ko"}
     except :
         logger.error("ERROR", exc_info=True)
-        return  {"status": "ko"}   
-    
+        return  {"status": "ko"}
+
 @app.get("/back/symbols")
 async def back_get_symbols(date:str):
     try:
-     
+
 
         df = back_manager.back_symbols(date,1)
-        
+
         return JSONResponse(df.to_dict(orient="records"))
     except:
         logger.error("ERRO",exc_info=True)
         return {"status": "ko"}
-    
+
 @app.get("/back/strategy/list")
 async def back_strategy_list():
-       return JSONResponse(back_manager.get_strategy_list())   
+       return JSONResponse(back_manager.get_strategy_list())
 
 @app.get("/back/trade/currentTime")
 async def back_currentTime(current):
@@ -1573,7 +1573,7 @@ async def back_currentTime(strategy,date):
             strategy = "strategies."+strategy.strip()
 
         date_obj = datetime.strptime(date, "%Y-%m-%d")
-     
+
         if BINANCE_MODE:
             date_obj1 = date_obj - timedelta(days=1)
             start_of_day = datetime.combine(date_obj1.date(), datetime.min.time())
@@ -1585,13 +1585,13 @@ async def back_currentTime(strategy,date):
             date_obj.date(),
             datetime.max.time().replace(microsecond=0)
         )
-        #logger.error("1")            
+        #logger.error("1")
 
         ret = await back_manager.get_history_by_date(strategy,date)
-        #logger.error("2")            
+        #logger.error("2")
         return JSONResponse(ret.to_dict(orient="records"))
 
-@app.get("/back/history/indicators")      
+@app.get("/back/history/indicators")
 def back_indicators(symbol,timeframe,history_id):
 
     try:
@@ -1618,7 +1618,7 @@ async def live_strategy_indicators( symbol: Optional[str] = None,timeframe: Opti
         if back_manager.enabled and not to_ts:
             to_ts = back_manager.db.full_dataframe(timeframe, symbol).iloc[-1]["timestamp"]
            #logger.info(f"BACK LAST TS {to_ts}")
-            
+
 
         all = await strategy.live_indicators(symbol,timeframe,from_ts,to_ts)
         #logger.info(f"\n {type(all)}")
@@ -1627,11 +1627,11 @@ async def live_strategy_indicators( symbol: Optional[str] = None,timeframe: Opti
         logger.error(f"\n {all}")
         logger.error("Error",exc_info=True)
         return {"status": "ko"}
-   
+
 
 @app.post("/live/strategy/set_prop")
 async def live_strategy_set_prop( symbol,  value):
-    logger.info(f"SET STARTEGY PROP {symbol} {value}")   
+    logger.info(f"SET STARTEGY PROP {symbol} {value}")
     try:
         await strategy.set_prop(symbol,value)
 
@@ -1639,7 +1639,7 @@ async def live_strategy_set_prop( symbol,  value):
     except:
         logger.error("Error",exc_info=True)
         return {"status": "ko"}
-     
+
 ######################################################
 
 @app.websocket("/ws/live")
@@ -1653,10 +1653,10 @@ async def ws_tickers(ws: WebSocket):
         while True:
             message = await ws.receive_text()
             logger.info(f"Messaggio ricevuto: {message}")
-           
+
     except WebSocketDisconnect:
         ws_manager.disconnect(ws)
-    
+
 #################
 
 @app.websocket("/ws/orders")
@@ -1667,8 +1667,8 @@ async def ws_tickers(ws: WebSocket):
         while True:
             message = await ws.receive_text()
             logger.info(f"Messaggio ricevuto: {message}")
-           
-           
+
+
     except WebSocketDisconnect:
         ws_manager_orders.disconnect(ws)
 
@@ -1683,13 +1683,13 @@ async def on_ip_changed(new_ip, old_ip):
     send_telegram_message(f"IP cambiato!\nVecchio: {old_ip}\nNuovo : {new_ip}"  )
 
 
-#############   
+#############
 
 if __name__ =="__main__":
 
     #############
 
-    logger.info(f"RUN MODE {run_mode}")   
+    logger.info(f"RUN MODE {run_mode}")
     logger.info(f"Args: {sys.argv}")
 
     #binance_mode = False
@@ -1702,18 +1702,18 @@ if __name__ =="__main__":
 
     async def main():
         global ib
-   
+
         ancora=True
 
         client.ib_loop = asyncio.get_event_loop()   # NON get_running_loop
-        
+
         if run_mode!= "sym":
 
-            live_mode = config["general"]["live_mode"]   
+            live_mode = config["general"]["live_mode"]
 
             if BINANCE_MODE:
                 ib=None
-                
+
                 Balance(config,ib,props=propManager )
             else:
                 ib = IB()
@@ -1726,7 +1726,7 @@ if __name__ =="__main__":
                         clientId=config["general"]["ib_client"],
                         timeout=10
                     )
-            
+
                 contract = Stock(
                     "NVDA",
                     "SMART",
@@ -1753,46 +1753,46 @@ if __name__ =="__main__":
             Balance(config,None,props=propManager)
 
         try:
-            
+
             if BINANCE_MODE:
                 u_config = uvicorn.Config(
-                    app=app, 
-                    host="0.0.0.0", 
+                    app=app,
+                    host="0.0.0.0",
                     port=9000,
                     log_level="info",
                     #access_log=False
                 )
             else:
                 u_config = uvicorn.Config(
-                    app=app, 
-                    host="0.0.0.0", 
+                    app=app,
+                    host="0.0.0.0",
                     port=8000,
                     log_level="info",
                     #access_log=False
                 )
             server = uvicorn.Server(u_config)
-         
+
             _server_task = asyncio.create_task(server.serve())
-          
+
             scheduler = AsyncScheduler()
 
             #_tick_tickers = await live.start_batch()
             async def bootstrap():
-                # start live %s%s 
-                
+                # start live %s%s
+
                 await client.bootstrap()
 
                 await OrderTaskManager.bootstrap()
-                
+
                 await Balance.bootstrap()
-                  
+
                 await db.bootstrap()
-          
+
                 if BINANCE_MODE:
                     await orderManager.bootstrap(None)
 
                 await report.bootstrap()
-                
+
                # await event_manager.bootstrap()
 
                 await strategy.bootstrap()
@@ -1806,12 +1806,12 @@ if __name__ =="__main__":
                 current_ip = await monitor.get_public_ip()
                 monitor.start()
 
-                propManager.set("public_ip", current_ip ) 
+                propManager.set("public_ip", current_ip )
 
                 logger.info("BOOT DONE")
 
             await bootstrap()
-            
+
             _tick_tickers = asyncio.create_task(client.batch())
 
             ########
@@ -1821,7 +1821,7 @@ if __name__ =="__main__":
                     try:
                         #logger.info("1 sec")
                         await scheduler.tick()
-                        
+
                         if (client.sym_mode):
                             msg = {
                                 "path": "root.clock",
@@ -1832,29 +1832,29 @@ if __name__ =="__main__":
                                 "path": "root.clock",
                                 "data": int(time.time() * 1000)
                             }
-                            
-                        
+
+
                         await ws_manager.broadcast(msg)
-                        
+
                         #await db.tick()
 
                         await report.tick()
-                            
+
                         await newService.tick()
                         #await event_manager.tick(render_page)
-                        
+
                         #await layout.tick(render_page)
-                        
-                        
+
+
                     except:
                         logger.error("ERROR", exc_info=True)
-                    
+
                     await asyncio.sleep(1)
 
             _tick_orders = asyncio.create_task(orderManager.batch())
 
             _tick_tick = asyncio.create_task(tick())
-            
+
             await asyncio.wait(
                 [_server_task, _tick_orders,_tick_tickers], #_tick_tickers
                 return_when=asyncio.FIRST_COMPLETED

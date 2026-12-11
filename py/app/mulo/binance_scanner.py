@@ -30,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi import WebSocket, WebSocketDisconnect
 
-from config import DB_FILE,CONFIG_FILE,TF_SEC_TO_DESC
+from config import get_db_conn,CONFIG_FILE,TF_SEC_TO_DESC
 from market import *
 from utils import datetime_to_unix_ms,sanitize,floor_ts
 
@@ -45,7 +45,8 @@ INTERVAL_SECONDS = 60
 WINDOW_MINUTES = 5
 TOP_N = 10
 
-conn = pymysql.connect(
+conn = get_db_conn()
+'''pymysql.connect(
                 host="192.168.1.100",
                 user="root",
                 password="alice",
@@ -53,7 +54,7 @@ conn = pymysql.connect(
                 autocommit=True,
                 charset="utf8mb4",
             )
-
+'''
 # storico prezzi: {symbol: deque([(timestamp, price), ...])}
 price_history = {}
 
@@ -61,7 +62,7 @@ def get_day_top_gainers(client,limit=10):
 
     exchange_info  = client.get_exchange_info()
 
-    
+
     active = {
         s['symbol']
         for s in exchange_info['symbols']
@@ -146,21 +147,21 @@ class ScannerResult:
          return f"FUNDAMENTALS \n {self.df_fundamentals} SYMBOLS\n{self.df_symbols}"
 
 class BinanceScanner:
-        
+
     def __init__(self,client,config,ms:MarketService):
         self.client=client
        # self.market = ms.getMarket("BINANCE")
         self.config=config
-        
+
 
     def display_with_stock_symbol(self,scanData):
         df = util.df(scanData)
         df["contract"] = df.apply( lambda l:l['contractDetails'].contract,axis=1)
-        df["symbol"] = df.apply( lambda l:l['contract'].symbol,axis=1)        
+        df["symbol"] = df.apply( lambda l:l['contract'].symbol,axis=1)
         return df[["rank","contractDetails","contract","symbol"]]
 
     async def do_scanner(self, name)-> pd.DataFrame:
- 
+
             #offline_mode = "offline_mode" in cfg and cfg["offline_mode"] =="true"
 
             logger.debug(f'SCANNING DATAS ... ')
@@ -175,7 +176,7 @@ class BinanceScanner:
                     df_stocks = pd.read_sql_query(f"select * from STOCKS where symbol='{symbol}'", conn)
                     if len(df_stocks)!=0:
                         items.append({"symbol": symbol, "conid":df_stocks.iloc[0]["ib_conid"],"listing_exchange":df_stocks.iloc[0]["exchange"] })
-               # conn.close()   
+               # conn.close()
                 df = pd.DataFrame(
                     [(o["symbol"], o["conid"], o["listing_exchange"]) for o in items],
                     columns=["symbol", "conidex","listing_exchange"]
@@ -189,7 +190,7 @@ class BinanceScanner:
                     selected_profile = prof
                 if prof["name"] == name:# and zone == MarketZone.PRE:
                     selected_profile = prof
-            
+
             logger.info(f'selected_profile ...{selected_profile}')
 
             ##########
@@ -210,7 +211,7 @@ class BinanceScanner:
             update_history(prices)
 
             gainers = compute_gainers()
-            
+
             for i, (symbol, change) in enumerate(gainers, 1):
                 logger.info(f"{i}. {symbol} → {change:.2f}%")
             '''
@@ -229,29 +230,28 @@ async def main():
     client = Client()
 
     live_mode = config["general"]["live_mode"] == "true"
-    #port=config["general"]["ib_port_live"] if live_mode else config["general"]["ib_port_paper"]   
-   
-    ms = MarketService(config)    
+    #port=config["general"]["ib_port_live"] if live_mode else config["general"]["ib_port_paper"]
+
+    ms = MarketService(config)
     scanner = BinanceScanner(client,config,ms)
-   
+
     df_symbols = await scanner.do_scanner( "GAIN")
-    
+
     print(df_symbols)
 
     logger.info("DONE")
 
-    
+
 if __name__ =="__main__":
 
     #############
     # Rotazione: max 5 MB, tieni 5 backup
-  
+
     # Console
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
     formatter = logging.Formatter("%(asctime)s - %(levelname)s - " "[%(filename)s:%(lineno)d] \t%(message)s")
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
-    
+
     asyncio.run(main())
-   

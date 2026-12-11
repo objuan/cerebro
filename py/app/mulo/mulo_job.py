@@ -11,6 +11,7 @@ import time
 import logging
 from typing import List, Dict
 import requests
+#from app.mulo.yahoo import Yahoo
 from message_bridge import *
 from utils import *
 #from job_cache import JobCache
@@ -20,7 +21,7 @@ import warnings
 from company_loaders import *
 from market import *
 from dataclasses import dataclass
-from config import TF_SEC_TO_DESC,BINANCE_MODE
+from config import TF_SEC_TO_DESC,BINANCE_MODE,get_db_conn
 import pymysql
 import numpy as np
 
@@ -28,11 +29,11 @@ warnings.filterwarnings("ignore")
 
 logger = logging.getLogger(__name__)
 
-#intervals = [10, 30, 60, 300] 
+#intervals = [10, 30, 60, 300]
 def date():
         return datetime.utcnow().date().isoformat()  # es. "2026-03-06"
 
-#Legal ones are: 1 secs, 5 secs, 10 secs, 15 secs, 30 secs, 1 min, 2 mins, 3 mins, 
+#Legal ones are: 1 secs, 5 secs, 10 secs, 15 secs, 30 secs, 1 min, 2 mins, 3 mins,
 #4 mins, 5 mins, 10 mins, 15 mins, 20 mins, 30 mins, 1 hour, 2 hours, 3 hours, 4 hours, 8 hours, 1 day, 1W, 1M,
 tf_to_ib ={
     "10s" : "10 secs",
@@ -59,7 +60,7 @@ tf_to_ib_period ={
 
 def since_to_durationStr(seconds: int) -> str:
    # delta = datetime.now() - datetime.fromtimestamp(float(since_unix)/1000)
-  
+
     '''
     now = datetime.now(timezone.utc)
     #since = datetime.fromtimestamp(since_unix, tz=timezone.utc)
@@ -116,6 +117,8 @@ def week_ago_ms():
 #########################
 
 def open_conn():
+   return  get_db_conn()
+   '''
    return pymysql.connect(
                 host="192.168.1.100",
                 user="root",
@@ -124,7 +127,7 @@ def open_conn():
                 autocommit=True,
                 charset="utf8mb4",
             )
-     
+     '''
 class MuloJob:
 
     def __init__(self,db_file, config):
@@ -136,10 +139,10 @@ class MuloJob:
         self.db_file=db_file
         self.table_name="ib_ohlc_history"
         self.last_ts = {}
-        self.historyActive =config["live_service"]["fetch_enabled"]  
+        self.historyActive =config["live_service"]["fetch_enabled"]
 
-        self.TIMEFRAME_UPDATE_SECONDS =config["live_service"]["TIMEFRAME_UPDATE_SECONDS"]  
-        self.TIMEFRAME_LEN_CANDLES =config["live_service"]["TIMEFRAME_LEN_CANDLES"]  
+        self.TIMEFRAME_UPDATE_SECONDS =config["live_service"]["TIMEFRAME_UPDATE_SECONDS"]
+        self.TIMEFRAME_LEN_CANDLES =config["live_service"]["TIMEFRAME_LEN_CANDLES"]
         self.history_provider = config["live_service"]["history_provider"]
         #self.useHistoryYahoo = self.history_provider=="yahoo"
         if not BINANCE_MODE:
@@ -154,7 +157,7 @@ class MuloJob:
 
         #self.cur_exe = self.conn_exe.cursor()
 
-        self.cur = self.conn.cursor()  
+        self.cur = self.conn.cursor()
         self.cur_exe = self.cur
 
         #self.cur_exe.execute("PRAGMA journal_mode=WAL;")
@@ -164,12 +167,18 @@ class MuloJob:
         self.symbol_to_exchange_map={}
         self.metric_semaphore = asyncio.Semaphore(2)
 
-        mode = self.config["markets"]["BINANCE"]["MODE"]
-        self.order_table = self.config["markets"]["BINANCE"][mode]["order_table"]
+        if BINANCE_MODE:
+            self.ib = None
+            mode = self.config["markets"]["BINANCE"]["MODE"]
+            self.order_table = self.config["markets"]["BINANCE"][mode]["order_table"]
+        else:
+            mode = self.config["markets"]["USA"]["MODE"]
+            self.order_table = self.config["markets"]["USA"]["order_table"]
+
 
     def getCurrentZone(self):
         return self.market.getCurrentZone()
-    
+
     # aggiorna il ticker corrente
 
     def db_clear_live(self, symbol,timeframe="1m"):
@@ -183,7 +192,7 @@ class MuloJob:
         if min_ts:
             logger.info(f"Clear from {symbol} {timeframe} ts:{min_ts}")
             q = f"""
-                        DELETE  FROM ib_ohlc_history 
+                        DELETE  FROM ib_ohlc_history
                                  WHERE symbol = '{symbol}' and timeframe='{timeframe}' and timestamp>={min_ts}
                                   """
             logger.info(q)
@@ -195,7 +204,7 @@ class MuloJob:
         symbol = new_ticker["s"]
         #if not symbol  in self.symbol_to_exchange_map:
         #    return
-    
+
         #run_time = int(_time.time() * 1000)
         dt = datetime.fromtimestamp(new_ticker["ts"] / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S%z")
         dt = dt[:-2] + ":" + dt[-2:]
@@ -247,7 +256,7 @@ class MuloJob:
                             source = VALUES(source),
                             datetime = VALUES(datetime),
                             ds_updated_at = VALUES(ds_updated_at)
-                    
+
                     """
 
         self.cur_exe.execute(sql,(ex,symbol,tf,new_ticker["ts"],new_ticker["o"],
@@ -258,12 +267,12 @@ class MuloJob:
         '''
         if int(new_ticker["tf"])>30:
             key = symbol+"_"+tf
-       
+
             if not key in self.update_ts:
                 self.update_ts[key] = new_ticker["ts"]
 
             last_update_delta_min = datetime.now() - datetime.fromtimestamp(float(self.update_ts[key])/1000)
-            
+
             if self.getCurrentZone() == MarketZone.LIVE:
                 if tf=="1m" and last_update_delta_min.total_seconds() > 60:
                     #await self._align_data(symbol,TF_SEC_TO_DESC[new_ticker["tf"]])
@@ -278,8 +287,8 @@ class MuloJob:
                     self.update_ts[key] = new_ticker["ts"]
                 #print("last_update_delta_min" , last_update_delta_min)
         '''
- 
-    ### 
+
+    ###
     async def on_update_live_symbols(self,new_symbols,liveMode=True):
         logger.info(f"UPDATE SYMBOLS .. {new_symbols}")#MAX:{self.max_symbols}")
 
@@ -291,16 +300,16 @@ class MuloJob:
         common = list(set_new & set_old)       # presenti in entrambi
 
         self.symbols = new_symbols
-          
+
         self.sql_symbols = str(self.symbols)[1:-1]
 
         if not BINANCE_MODE:
             if len(self.symbols) > 0:
-                    self.df_fundamentals = await Yahoo(self.db_file, self.config).get_float_list( self.symbols)
+                    self.df_fundamentals = await CompanyUtils(self,self.config).get_float_list( self.symbols)
             else:
                 logger.error(f"Empty symbol list !!! {new_symbols}")
                 return
-          
+
         #for s in self.symbols:
         #    self.tickers[s] = Ticker(symbol=s)
 
@@ -311,11 +320,11 @@ class MuloJob:
 
     def get_exchange(self,symbol):
         if not symbol in self.symbol_to_exchange_map:
-                df = c_get_df(self.db_file,"SELECT exchange FROM STOCKS WHERE symbol = %s",(symbol,))
+                df = self.get_df("SELECT exchange FROM STOCKS WHERE symbol = %s",(symbol,))
                 if not df.empty:
                     self.symbol_to_exchange_map[symbol] = df.iloc[0]["exchange"]
-        return self.symbol_to_exchange_map[symbol]
-    
+        return self.symbol_to_exchange_map[symbol] if symbol in self.symbol_to_exchange_map else "DUMMY"
+
     async def _fetch_missing_history(self, symbol, timeframe, since, useYahoo):
         #since = week_ago_ms()
 
@@ -324,7 +333,7 @@ class MuloJob:
             candles= candles_from_seconds(update_delta_min.total_seconds(),timeframe)
 
             logger.info(f">> Fetching history y:{useYahoo} s:{symbol} tf:{timeframe} s:{since} d:{update_delta_min} #{candles}")
-            
+
             #dt_start =  datetime.fromtimestamp(float(since)/1000)
 
             exchange = self.get_exchange(symbol)
@@ -333,14 +342,14 @@ class MuloJob:
                 dt_end = datetime.utcnow()
                 dt_start = dt_end - timedelta(days=15)
                 #logger.info(f">> Fetching LAST WEEK only for 1m  {symbol} {dt_start} -> {dt_end}")
-               
+
 
                 if update_delta_min.total_seconds() > self.TIMEFRAME_UPDATE_SECONDS[timeframe]:
                     #logger.info(f"durationStr {since_to_durationStr(int(update_delta_min.total_seconds() ))}")
-                            
-                
+
+
                     if False:#self.useHistoryYahoo:
-                        
+
                         df = yf.download(
                             tickers=symbol,
                             start=dt_start.strftime("%Y-%m-%d"),
@@ -390,14 +399,14 @@ class MuloJob:
                             #logger.info(f"\n{df.tail(5)}")
 
                             await self.process_data_batch(exchange,symbol, timeframe,  df,useYahoo)
-                            
+
                         except:
                             logger.error("ERROR", exc_info=True)
-                    
+
                         #await self.process_data(exchange,symbol, timeframe, cursor, df)
 
             else:
-                
+
                 MAX_WINDOW = timedelta(days=7)
 
                 dt_cursor = datetime.fromtimestamp(float(since) / 1000)
@@ -413,7 +422,7 @@ class MuloJob:
                         f"Fetching {timeframe} chunk {symbol} {dt_cursor} -> {dt_end}"
                     )
 
-                 
+
                     df = yf.download(
                             tickers=symbol,
                             start=dt_cursor.strftime("%Y-%m-%d"),
@@ -423,8 +432,8 @@ class MuloJob:
                              prepost=True,        # include premarket + afterhours
                             progress=False,
                         )
-                   
-                        
+
+
 
                     if not await self.process_data(exchange,symbol, timeframe, cursor, df,useYahoo):
                         break
@@ -442,13 +451,13 @@ class MuloJob:
         if df is None or df.empty:
             return False
 
-       # logger.info(f"process_data_batch \n{df}") 
+       # logger.info(f"process_data_batch \n{df}")
 
         if useYahoo:
             df = df.reset_index()
 
         df.columns = [c[0] if isinstance(c, tuple) else c for c in df.columns]
-        
+
         if BINANCE_MODE:
             provider = "binance"
         else:
@@ -456,7 +465,7 @@ class MuloJob:
 
             if useYahoo:
                     dateName = "Date" if "Date" in df.columns else "Datetime"
-                    df["Datetime"] = df[dateName] 
+                    df["Datetime"] = df[dateName]
                     df["timestamp"] = df[dateName].astype("int64") // 10**6 # // 10**9
             else:
                     if timeframe == "1d":
@@ -466,6 +475,11 @@ class MuloJob:
                         ).astype("int64")
                     else:
                         df["timestamp"] = df["Datetime"].astype("int64") // 10**9
+                        df["Datetime"] = (
+                            df["Datetime"]
+                            .dt.tz_convert("UTC")
+                            .dt.tz_localize(None)
+                        )
 
         ohlcv = [
             (b.timestamp * 1000, b.Open, b.High, b.Low, b.Close, b.Volume, str(b.Datetime))
@@ -543,17 +557,17 @@ class MuloJob:
         self.cur_exe.executemany(sql, rows)
         #cursor.commit()
 
-        if timeframe == "1m":   
-            start_ts = ohlcv[0][0]  
-            
+        if timeframe == "1m":
+            start_ts = ohlcv[0][0]
+
             asyncio.create_task(
                 self.rebuild_metrics_bg(symbol, start_ts)
             )
-            
+
         return True
 
     async def process_data(self,exchange,symbol,timeframe,df, useYahoo):
-                
+
                 if df.empty:
                     #logger.info("No data returned, stopping.")
                     return False
@@ -571,7 +585,7 @@ class MuloJob:
                     provider = "yahoo" if useYahoo else "ib"
                     if useYahoo:
                         dateName = "Date" if "Date" in df.columns else "Datetime"
-                        df["Datetime"] = df[dateName] 
+                        df["Datetime"] = df[dateName]
                         df["timestamp"] = df[dateName].astype("int64") // 10**9 # // 10**9
                     else:
                         if timeframe == "1d":
@@ -584,7 +598,7 @@ class MuloJob:
 
 
                 logger.info(f"..{symbol} \n{df.tail(1)}")
-          
+
                 ohlcv = [
                     (b.timestamp * 1000, b.Open, b.High, b.Low, b.Close, b.Volume,str(b.Datetime))
                     for b in df.itertuples(index=False)
@@ -596,7 +610,7 @@ class MuloJob:
 
                 logger.debug(f"Rows fetched: {len(ohlcv)}")
 
-                
+
 
                 if not ohlcv:
                     return False
@@ -641,7 +655,7 @@ class MuloJob:
                             source = VALUES(source),
                             datetime = VALUES(datetime),
                             ds_updated_at = VALUES(ds_updated_at)
-                     
+
                     """, (
                         exchange,
                         symbol,
@@ -657,12 +671,12 @@ class MuloJob:
                         dt,
                         #int(time.time() * 1000),
                         datetime.utcnow().isoformat()
-                      
+
                     ))
 
                 #cursor.commit()
                 return True
-    
+
     def get_max_time(self,symbol, timeframe):
         m = self.get_df(f"""
                     SELECT max(timestamp) as max
@@ -671,7 +685,7 @@ class MuloJob:
                     """, (symbol,timeframe,))
 
         return m.iloc[0][0]
-    
+
     def get_klines_batch(self, symbol, interval, start_dt, end_dt):
         all_klines = []
 
@@ -705,10 +719,10 @@ class MuloJob:
         return all_klines
 
 
-    ''' solo 1m '''  
+    ''' solo 1m '''
     async def align_data_1m(self,symbol, testMode=False):
-           
-        
+
+
                 self.db_clear_live(symbol,"1m")
                 end = datetime.now(timezone.utc).strftime('%Y-%m-%d-%H:%M:%S')
 
@@ -716,7 +730,7 @@ class MuloJob:
 
                 logger.info(f"Prev ts {symbol} {max_ts}")
 
-           
+
                 if BINANCE_MODE:
                     #end = datetime.now().astimezone(timezone.utc).strftime('%Y-%m-%d-%H:%M:%S')
 
@@ -759,21 +773,39 @@ class MuloJob:
                         return symbol, None
 
                     return symbol, df
-                
+
                 else:
-                    end = datetime.now(timezone.utc).strftime('%Y%m%d %H:%M:%S')
+                    # Timestamp UTC nel formato richiesto da IBKR
+                    now_utc = datetime.now(timezone.utc)
+                    end = now_utc.strftime("%Y%m%d-%H:%M:%S")
 
                     if not max_ts:
                         time = since_to_durationStr(int(60 * 60 * 24*7 ))
                     else:
-                        update_delta_min = datetime.now() - datetime.fromtimestamp(float(max_ts)/1000)
-                        candles= candles_from_seconds(update_delta_min.total_seconds(),'1m')
-                        time = since_to_durationStr(int(update_delta_min.total_seconds()) )
-                    
-                        logger.info(f">> Fetching history {symbol} delta:{time} d:{update_delta_min} #{candles}")
-                
+                        # max_ts è un timestamp Unix in millisecondi
+                        max_datetime = datetime.fromtimestamp(
+                            float(max_ts) / 1000,
+                            tz=timezone.utc
+                        )
+
+                        update_delta = now_utc - max_datetime
+                        update_delta_seconds = max(0, int(update_delta.total_seconds()))
+
+                        candles = candles_from_seconds(
+                            update_delta_seconds,
+                            '1m'
+                        )
+
+                        time = since_to_durationStr(update_delta_seconds)
+
+                        logger.info(
+                            f">> Fetching history {symbol} "
+                            f"delta:{time} d:{update_delta} #{candles}"
+                        )
+
                     contract =   Stock(symbol, 'SMART', 'USD')
-                
+
+                    logger.info(f"Fetching historical data for {symbol}")
                     bars =  await self.ib.reqHistoricalDataAsync(
                                 contract,
                                 endDateTime=end,
@@ -783,12 +815,14 @@ class MuloJob:
                                 useRTH=False,           # includi orari estesi
                                 formatDate=2 #unixtime
                             )
+                 #   logger.info(f"Fetched {len(bars)} bars for {symbol}")
+                 #   logger.info(f"Bars: {bars[0]}")
                 try:
                     df = util.df(bars)
-                    
+
                     if df is None or df.empty:
                         return symbol, None
-                    
+
                     df = df.rename(columns={
                                     "open": "Open",
                                     "high": "High",
@@ -802,9 +836,9 @@ class MuloJob:
                 except:
                     logger.error("ERROR", exc_info=True)
                     return symbol, None
-          
+
     async def _align_data(self, symbol, timeframe):
-        
+
         if not self.historyActive:
             return
 
@@ -818,7 +852,7 @@ class MuloJob:
                 """
 
             #conn = self.conn#sqlite3.connect(self.db_file)
-            
+
             #for symbol in self.live_symbols():
             if True:
                     max_dt=None
@@ -830,23 +864,23 @@ class MuloJob:
                     #print(df)
                     if df_max.iloc[0]["max"]:
                         #if not df_min.iloc[0]["min"]:
-                            max_dt = int(df_max.iloc[0]["max"]/1000) # ultima data in unix time    
+                            max_dt = int(df_max.iloc[0]["max"]/1000) # ultima data in unix time
                         #else:
-                        #    max_dt = int(df_min.iloc[0]["min"]/1000) # ultima data in unix time 
-                    
+                        #    max_dt = int(df_min.iloc[0]["min"]/1000) # ultima data in unix time
+
 
                     logger.info(f"max_dt {max_dt}")
                     if max_dt:
                         #if  self.marketZone == MarketZone.LIVE:
-        
+
                             last_update_delta_min = datetime.now() - datetime.fromtimestamp(float(max_dt))
 
                             #cache_key = f"{symbol}_{timeframe}_{max_dt}"
                             #val = self.cache.getCache(cache_key)
                             #if not val:
                             logger.info(f"LAST UPDATE DELTA {symbol} {timeframe} {last_update_delta_min}")
-                            # devo aggiornare ??? 
-                            
+                            # devo aggiornare ???
+
                             if (timeframe =="1m" and last_update_delta_min.total_seconds()/60 > 1):
                                 update=True
                             if (timeframe =="5m" and last_update_delta_min.total_seconds()/60 > 5):
@@ -879,28 +913,28 @@ class MuloJob:
                             #self.cache.addCache_str(cache_key,cache_key)
                         else:
                             pass
-                        
-            #conn.close()     
-        except: 
+
+            #conn.close()
+        except:
             logger.error("ERROR",exc_info=True)
 
     async def ohlc_data(self,symbol: str, timeframe: str, limit: int = 1000):
         await self._align_data(symbol,timeframe)
-       
+
         query = f"""
             SELECT timestamp as t, open as o, high as h , low as l, close as c, quote_volume as qv, base_volume as bv
             FROM {self.table_name}
             WHERE symbol= %s AND timeframe= %s
             ORDER BY timestamp DESC
             LIMIT %s"""
-             
+
         #conn = sqlite3.connect(self.db_file)
         df = self.get_df(query,  params= (symbol, timeframe, limit))
         df = df.iloc[::-1].reset_index(drop=True)
-      
-        #conn.close()     
+
+        #conn.close()
         return df
-    
+
     ########## tutti insieme
     async def history_data(self,symbols: List[str], timeframe: str, *, since : int=None, limit: int = 1000):
         if len(symbols) == 0:
@@ -911,7 +945,7 @@ class MuloJob:
             await self._align_data(symbol,timeframe)
 
         sql_symbols = str(symbols)[1:-1]
-     
+
         #conn = sqlite3.connect(self.db_file)
         if since:
             #since = int(dt_from.timestamp()) * 1000
@@ -922,7 +956,7 @@ class MuloJob:
                 and timestamp>= {since}
                 ORDER BY timestamp DESC
                 LIMIT {limit}"""
-                
+
             #print("since",since)
             df = self.get_df(query)
         else:
@@ -932,26 +966,26 @@ class MuloJob:
                 WHERE symbol in ({sql_symbols}) AND timeframe='{timeframe}'
                 ORDER BY timestamp DESC
                 LIMIT {limit}"""
-          
+
             df = self.get_df(query)
             #print(query)
 
         df = df.iloc[::-1].reset_index(drop=True)
-        #conn.close()     
+        #conn.close()
         return df
 
 
-        
+
     #######################
 
     async def last_close(self,symbol: str,sym_start_time:datetime = None)-> float:
         if not sym_start_time:
-          
+
             ieri_mezzanotte = (
                 (datetime.now()
                 - timedelta(days=1))
                 .replace(hour=23, minute=59, second=59, microsecond=0)
-                
+
             )
         else:
 
@@ -959,11 +993,11 @@ class MuloJob:
                     (sym_start_time
                     - timedelta(days=1))
                     .replace(hour=23, minute=59, second=59, microsecond=0)
-                    
+
                 )
         unix_time = int(ieri_mezzanotte.timestamp()) * 1000
 
-        ### 
+        ###
         '''
         last = self.get_df(f"""
                 SELECT max(timestamp) as t
@@ -981,7 +1015,7 @@ class MuloJob:
 
         #print("Last close time ", unix_time)
         df = self.get_df(f"""
-                SELECT close 
+                SELECT close
                 FROM ib_ohlc_history
                 WHERE symbol='{symbol}' AND timeframe='1m'
                 AND timestamp < {unix_time}
@@ -999,12 +1033,12 @@ class MuloJob:
         dt_day = str(datetime.now().date())
         sql = f"""
                 SELECT symbol from  watch_list
-                WHERE name="day_watch" and dt_day='{dt_day}' 
+                WHERE name="day_watch" and dt_day='{dt_day}'
         """
         #print(sql)
         df = self.get_df(sql)
         return df["symbol"].dropna().unique().tolist()
-    
+
     def is_in_white_list(self,symbol):
         df = self.get_df(f"""
                 SELECT * from  watch_list
@@ -1019,12 +1053,12 @@ class MuloJob:
             date_str = str(datetime.now().date())
 
             logger.info("WATCH : "+symbol+ " "+ date +"=="+ date_str)
-            
+
             return (date_str == date)
-                    
+
         else:
             return False
-        
+
     def is_in_blacklist(self,symbol):
         df = self.get_df(f"""
                 SELECT * from  black_list
@@ -1035,21 +1069,21 @@ class MuloJob:
             date_str = str(datetime.now().date())
 
             logger.info("BLACK : "+symbol+ " "+ date +"=="+ date_str)
-            
-            return (df.iloc[0]["provider_disable"] == 1 
+
+            return (df.iloc[0]["provider_disable"] == 1
                     or (df.iloc[0]["user_day_disable"] == 1 and date_str == date)
                     or df.iloc[0]["user_all_disable"] == 1)
         else:
             return False
-        
+
     def add_watch(self,name,type,symbol):
-        logger.info(f"ADD TO WATCH {name} {type} {symbol}") 
+        logger.info(f"ADD TO WATCH {name} {type} {symbol}")
 
         dt_day = str(datetime.now().date())
 
         df = self.get_df(f"""
                 SELECT * from  watch_list
-                WHERE symbol='{symbol}' and name='{name}' 
+                WHERE symbol='{symbol}' and name='{name}'
             """)
         if len(df) == 0:
            self.cur_exe.execute("""
@@ -1069,14 +1103,14 @@ class MuloJob:
         else:
             self.cur_exe.execute("""
                 UPDATE watch_list set type=%s dt_day =%s where symbol = %s and name= %s """, (type,dt_day,symbol,name    ))
-        
+
         #self.conn_exe.commit()
 
     def clear_day_watch(self,name,type,symbol):
         self.cur_exe.execute("""
                 DELETE FROM  watch_list where  type=%s  where symbol = %s and name= %s """, (type,symbol,name    ))
         #self.conn_exe.commit()
-        
+
 
     def add_blacklist(self,symbol, errorDesc, user_mode=None ):
         df = self.get_df(f"""
@@ -1086,12 +1120,12 @@ class MuloJob:
         provider_disable = 1 if not user_mode else 0
         user_day_disable = 1 if user_mode =="day" else 0
         user_all_disable = 1 if user_mode =="all" else 0
-    
+
        # date_str = datetime.fromisoformat(row[0]).date().isoformat()
         date_str = str(datetime.now().date())
 
         if len(df) == 0:
-          
+
             self.cur_exe.execute("""
                       INSERT INTO black_list (
                             symbol,
@@ -1115,7 +1149,7 @@ class MuloJob:
 
             #self.conn_exe.commit()
         else:
-           
+
             self.cur_exe.execute("""
                         UPDATE black_list set provider_disable=%s,user_day_disable=%s, user_all_disable=%s,last_day=%s where symbol = %s """, (
                         provider_disable,user_day_disable, user_all_disable,date_str,
@@ -1123,7 +1157,7 @@ class MuloJob:
                     )
 
             #self.conn_exe.commit()
-    
+
     #########
 
     def get_day_symbols(self):
@@ -1141,7 +1175,7 @@ class MuloJob:
     def reset_day_symbols(self):
         self.cur_exe.execute("""
             UPDATE ib_scan_watch SET closed = 1 where closed = 0
-        """)       
+        """)
 
     def add_day_symbol(self, profile, symbol):
         today = date() # es. "2026-03-06"
@@ -1163,14 +1197,14 @@ class MuloJob:
                     """, (
                         profile,symbol,today,1)
                     )
-        
+
         df = self.get_df(
             "SELECT * FROM ib_scan_watch WHERE symbol = %s and closed=0 order by ts_enter desc limit 1",
             (symbol,)
         )
         logger.info(f"ADD SYMBOL {symbol}, {df}")
         if df.empty:
-        
+
             self.cur_exe.execute("""
                             INSERT INTO ib_scan_watch (
                                 profile,  symbol
@@ -1179,11 +1213,11 @@ class MuloJob:
                         """, (
                             profile,symbol)
                         )
-    
+
     def reset_day_symbol(self):
         ts = int(time.time())
         dt = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-          
+
         sql = f"""
                             UPDATE ib_scan_watch SET ts_exit= {ts}, ds_exit='{dt}', closed=1
                             WHERE ts_exit is NULL
@@ -1198,7 +1232,7 @@ class MuloJob:
             "SELECT * FROM ib_scan_watch WHERE symbol = %s and closed=0 order by ts_enter desc limit 1",
             (symbol,)
         )
-        if not df.empty: 
+        if not df.empty:
             id = df.loc[0]["id"]
 
             ts = int(time.time())
@@ -1210,41 +1244,56 @@ class MuloJob:
                             UPDATE ib_scan_watch SET ts_exit= {ts}, ds_exit='{dt}', closed=1
                             WHERE ID = {id}
                         """
-            
+
             logger.info(f"UPDATE WATCH SYMBOL {sql}")
 
             self.cur_exe.execute(sql)
 
-    def is_last_trade_buy(self, symbol):   
+    def is_last_trade_buy(self, symbol):
         df = self.get_last_trade(symbol)
         if len(df)>0:
             return df.iloc[0]["side"]=="BUY"
         else:
             return False
-        
-    def get_last_trade(self, symbol):   
-        df = self.get_df(f'''SELECT * FROM {self.order_table} 
+
+    def get_last_trade(self, symbol):
+        df = self.get_df(f'''SELECT * FROM {self.order_table}
                                     WHERE  symbol='{symbol}'
-                                    order by id desc LIMIT 1 
+                                    order by id desc LIMIT 1
                              ''')
         return df
-                         
+
 
     #######################
-    
+
+    def execute(self, query, params=None):
+        #logger.info("SQL QUERY: %s PARAMS: %s", query, params)
+
+        try:
+            cur = self.conn.cursor()
+            cur.execute(query, params)
+            self.conn.commit()
+
+            return cur.rowcount
+
+        except Exception:
+            self.conn.rollback()
+            logger.exception("SQL execution error")
+            raise
+
     def get_df(self,query, params=()):
         logger.debug(f"SQL QUERY: {query} PARAMS: {params}")
         #conn = sqlite3.connect(self.db_file)
         df = pd.read_sql_query(query, self.conn, params=params)
         #conn.close()
         return df
-    
+
     def get_disct(self,query, params=()):
         #conn = sqlite3.connect(self.db_file)
         df = pd.read_sql_query(query, self.conn, params=params)
         #conn.close()
         return df
-    
+
     ###################
 
     async def rebuild_metrics_bg(self, symbol, start_ts):
@@ -1257,7 +1306,7 @@ class MuloJob:
                 "1m",
                 start_ts
             )
-    
+
     def rebuild_day_metrics(self,
         symbol,
         timeframe,
@@ -1302,8 +1351,8 @@ class MuloJob:
         if len(df) == 0:
             return
 
-        logger.info(f"candles to update: {len(df)}")    
-        
+        logger.info(f"candles to update: {len(df)}")
+
         # =====================================================
         # NORMALIZE
         # =====================================================
@@ -1337,7 +1386,7 @@ class MuloJob:
 
         df = df.set_index("datetime")
 
-     
+
         # rolling 24h volume
         df["day_volume"] = (
             df["base_volume"]
@@ -1405,7 +1454,7 @@ class MuloJob:
                 AND timestamp = %s
         """
 
-        cur = conn.cursor()      
+        cur = conn.cursor()
         cur.executemany(sql, rows)
 
         conn.commit()

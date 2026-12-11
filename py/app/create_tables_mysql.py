@@ -1,6 +1,6 @@
 import sys
-if __name__ =="__main__":
-    sys.argv.append("BINANCE")
+#if __name__ =="__main__":
+    #sys.argv.append("BINANCE")
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -28,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi import WebSocket, WebSocketDisconnect
 util.startLoop()  # uncomment this line when in a notebook
-from config import DB_FILE,CONFIG_FILE
+from config import CONFIG_FILE,get_db_conn # DB_FILE,get_db_conn
 from market import *
 from utils import datetime_to_unix_ms,sanitize,floor_ts
 from company_loaders import *
@@ -43,7 +43,9 @@ with open(CONFIG_FILE, "r", encoding="utf-8") as f:
 config = convert_json(config)
 
 
-conn = pymysql.connect(
+conn = get_db_conn()
+'''
+pymysql.connect(
         host="192.168.1.100",
         user="root",
         password="alice",
@@ -51,18 +53,25 @@ conn = pymysql.connect(
         charset="utf8mb4",
         autocommit=True
     )
-
+'''
 cur = conn.cursor()
 
 # =========================================================
 # DATABASE UTF8
 # =========================================================
 
-cur.execute("""
-ALTER DATABASE binance
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci
-""")
+if BINANCE_MODE:
+    cur.execute("""
+    ALTER DATABASE binance
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci
+    """)
+else:
+    cur.execute("""
+    ALTER DATABASE finance
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci
+    """)
 
 
 cur.execute("""
@@ -166,7 +175,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE UNIQUE INDEX idx_ib_day_watch_unique
+CREATE UNIQUE INDEX IF NOT EXISTS  idx_ib_day_watch_unique
 ON ib_day_watch(symbol, date)
 """)
 
@@ -197,7 +206,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE INDEX idx_ib_scan_watch
+CREATE INDEX IF NOT EXISTS  idx_ib_scan_watch
 ON ib_scan_watch(symbol)
 """)
 
@@ -228,7 +237,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE INDEX ib_ib_orders
+CREATE INDEX IF NOT EXISTS ib_ib_orders
 ON ib_orders(trade_id)
 """)
 
@@ -256,7 +265,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE INDEX ib_order_commissions_idx
+CREATE INDEX IF NOT EXISTS ib_order_commissions_idx
 ON ib_order_commissions(trade_id)
 """)
 
@@ -331,7 +340,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE UNIQUE INDEX idx_chart_indicator_name
+CREATE UNIQUE INDEX IF NOT EXISTS  idx_chart_indicator_name
 ON chart_indicator(name)
 """)
 
@@ -458,7 +467,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE UNIQUE INDEX idx_news_unique
+CREATE UNIQUE INDEX IF NOT EXISTS idx_news_unique
 ON news(provider, symbol, guid)
 """)
 
@@ -482,7 +491,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE UNIQUE INDEX idx_back_profile
+CREATE UNIQUE INDEX IF NOT EXISTS  idx_back_profile
 ON back_profile(name)
 """)
 
@@ -515,7 +524,7 @@ COLLATE utf8mb4_unicode_ci
 
 
 cur.execute("""
-CREATE INDEX idx_back_session
+CREATE INDEX IF NOT EXISTS idx_back_session
 ON back_session(strategy, dt_from, dt_to)
 """)
 
@@ -545,3 +554,67 @@ CREATE TABLE IF NOT EXISTS ai_trainingset (
 CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci
 """)
+
+
+
+    # =========================================================
+# company
+# =========================================================
+
+cur.execute("""
+    CREATE TABLE IF NOT EXISTS company (
+        symbol VARCHAR(64) NOT NULL,
+
+        free_float DOUBLE,
+
+        float_shares BIGINT,
+        outstanding_shares BIGINT,
+
+        shares_source VARCHAR(64),
+
+        shares_update_dt DATETIME,
+
+        PRIMARY KEY (symbol)
+
+    )
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_general_ci
+    """)
+
+
+    # =========================================================
+    # stocks
+    # =========================================================
+
+cur.execute("""
+    CREATE TABLE IF NOT EXISTS stocks (
+        symbol VARCHAR(64) PRIMARY KEY,
+
+        name VARCHAR(255),
+
+        exchange VARCHAR(64),
+        currency VARCHAR(32),
+
+        sector VARCHAR(255),
+
+        price DOUBLE,
+
+        volume BIGINT,
+        avg_volume BIGINT,
+
+        market_cap BIGINT,
+
+        float_shares BIGINT,
+
+        shares_outstanding BIGINT,
+
+        updated_at DATETIME,
+
+        ib_conid BIGINT
+
+    )
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_general_ci
+    """)
+    #conn.commit()
+    #conn.close()

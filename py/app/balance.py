@@ -13,7 +13,7 @@ import logging
 import json
 import math
 import sqlite3
-from config import DB_FILE,CONFIG_FILE,BINANCE_MODE
+from config import CONFIG_FILE,BINANCE_MODE#DB_FILE
 from utils import convert_json
 from renderpage import WSManager
 import traceback
@@ -33,11 +33,11 @@ class TradeOp:
         self.time = time
         self.pnl = pnl
         self.comm = comm
-        
-        
+
+
 class PositionTrade:
 
-    
+
     def __init__(self, symbol):
         self.symbol = symbol
         self.list=[]
@@ -51,34 +51,34 @@ class PositionTrade:
         #self.exit_price = exit_price
         #self.pnl = (exit_price - self.entry_price) * self.entry_size
 
-    def get_BUY(self):   
-        return [op for op in self.list if op.side == "BUY"] 
-  
-    def get_SELL(self):   
-        return [op for op in self.list if op.side == "SELL"] 
-    
+    def get_BUY(self):
+        return [op for op in self.list if op.side == "BUY"]
+
+    def get_SELL(self):
+        return [op for op in self.list if op.side == "SELL"]
+
     def isClosed(self):
         if len(self.list)>0:
             return self.list[-1].side == "SELL"
         else:
             return False
-        
+
     @property
     def price(self):
         if self.list>0:
             return self.list[-1].price
         else:
             return 0
-    
+
     @property
     def quantity(self):
         if self.list>0:
             return self.list[-1].quantity
         else:
             return 0
-        
+
     def eval(self):
- 
+
         buys = deque()
         pnl = 0.0
         commissions = 0.0
@@ -165,7 +165,7 @@ class Position:
 
         elif name == "marketPrice":
             self.marketPrice = value
-            
+
 
     def to_dict(self):
         return {
@@ -175,12 +175,12 @@ class Position:
             "marketPrice" :  self.marketPrice if self.marketPrice else None,
             "marketValue" :  self.marketValue if self.marketValue else None,
         }
- 
-    
+
+
 ###############
 
 class Balance:
-    
+
     ws :WSManager = None
     positionMap : dict[str,Position]
 
@@ -189,25 +189,25 @@ class Balance:
         Balance.config=config
         Balance.ib=ib
         Balance.positionMap={}
-        Balance.run_mode = config["live_service"].get("mode","sym") 
+        Balance.run_mode = config["live_service"].get("mode","sym")
         Balance.cash_usd=0
         Balance.cash_eur=0
-       
+
         if BINANCE_MODE:
             pass
         else:
             if ib:
                 Balance.ib.updatePortfolioEvent  += Balance.onUpdatePortfolio
-                Balance.ib.positionEvent   += Balance.onPositionEvent 
-                Balance.ib.accountSummaryEvent     += Balance.onAccountSummaryEvent   
-                Balance.ib.accountValueEvent     += Balance.onAccountValueEvent 
-                
-            
+                Balance.ib.positionEvent   += Balance.onPositionEvent
+                Balance.ib.accountSummaryEvent     += Balance.onAccountSummaryEvent
+                Balance.ib.accountValueEvent     += Balance.onAccountValueEvent
+
+
             #d = {v.tag: v.value for v in values}
-            #logger.info(f"accountValues: {values}") 
+            #logger.info(f"accountValues: {values}")
 
     async def bootstrap():
-        
+
         if BINANCE_MODE:
             if  Balance.run_mode  != "sym":
                 mode = Balance.config["markets"]["BINANCE"]["MODE"]
@@ -229,12 +229,12 @@ class Balance:
                     '''
                     for b in account["balances"]:
 
-                        #logger.info(f"balance: {b}")    
+                        #logger.info(f"balance: {b}")
                         if float(b["free"]) > 0 or float(b["locked"]) > 0:
                             symbol =  b["asset"]
                             pos = float(b["free"]) + float(b["locked"])
 
-                            #logger.info(f"balance: {b}")    
+                            #logger.info(f"balance: {b}")
 
                             #logger.info(balances)
                             await Balance.update(symbol,{"symbol": symbol, "position":pos, "avgCost":0})
@@ -243,9 +243,9 @@ class Balance:
                                 Balance.cash_usd = pos
 
                                 def get_cash_usd ():
-                                    return Balance.cash_usd 
+                                    return Balance.cash_usd
                                 Balance.props.add_computed("account.cash_usd", get_cash_usd)
-                                        
+
                     '''
                     bsm = BinanceSocketManager(client)
 
@@ -256,7 +256,7 @@ class Balance:
                             msg = await stream.recv()
                             logger.info(msg)
                     '''
-                            
+
                     await client.close_connection()
                 except:
                     logger.error("",exc_info=True)
@@ -264,30 +264,30 @@ class Balance:
 
         else:
             if  Balance.run_mode  != "sym" and Balance.ib:
-                for value in Balance.ib.accountValues():    
-                        #logger.info(f"accountValues: {v}") 
+                for value in Balance.ib.accountValues():
+                        #logger.info(f"accountValues: {v}")
                         if value.tag == "CashBalance" and value.currency == "USD":
                             Balance.cash_usd = float(value.value)
-                        
+
                         if value.tag == "CashBalance" and value.currency == "EUR":
                             Balance.cash_eur = float(value.value)
 
                 positions  = Balance.ib.positions()
-                logger.info(f"positions: {positions}")  
+                logger.info(f"positions: {positions}")
                 #list = []
                 for p in positions:
                     await Balance.update(p.contract.symbol,{"symbol": p.contract.symbol, "position": p.position, "avgCost":p.avgCost})
                     #list.append({"symbol": p.contract.symbol, "position": p.position, "avgCost":p.avgCost})
 
                 def get_cash_usd ():
-                    return Balance.cash_usd 
+                    return Balance.cash_usd
                 Balance.props.add_computed("account.cash_usd", get_cash_usd)
 
                 def get_cash_eur ():
                     return Balance.cash_eur
                 Balance.props.add_computed("account.cash_eur", get_cash_eur)
-         
-    
+
+
     def to_dict():
         return  [ v.to_dict() for k,v in Balance.positionMap.items()]
 
@@ -296,7 +296,7 @@ class Balance:
             return Balance.positionMap[symbol]
         else:
             return Position(symbol)
-    
+
     async def update(symbol, data):
 
         #logger.info(f"BALANCE  {data}")
@@ -310,16 +310,16 @@ class Balance:
         if "avgCost" in data :
             #Balance.positionMap[symbol].avgCost = data["avgCost"]
             await Balance.positionMap[symbol].set("avgCost",data["avgCost"])
-   
+
         if "position" in data :
             await Balance.positionMap[symbol].set("position",data["position"])
-        
-     
+
+
         #if "marketPrice" in data and data["marketPrice"]:
         #    Balance.positionMap[symbol].marketPrice = data["marketPrice"]
         #if "marketValue" in data and data["marketValue"]:
         #    Balance.positionMap[symbol].marketValue = data["marketValue"]
-    
+
     async def onUpdatePortfolio(portfoglio : PortfolioItem):
         #logger.info(f"onUpdatePortfolio: {portfoglio}")
 
@@ -330,16 +330,16 @@ class Balance:
             await Balance.ws.broadcast(msg)
 
     async def onPositionEvent(position : Position):
-        
+
         #logger.info(f"onPositionEvent: {position}")
-      
+
         msg = {"type": "POSITION", "symbol" : position.contract.symbol , "position" : position.position, "avgCost": position.avgCost}
         #await Balance.update(position.contract.symbol,msg)
         if Balance.ws:
             ser = json.dumps(msg)
             await Balance.ws.broadcast(msg)
 
-        
+
     async def sym_change(symbol, quantity, price):
         logger.info(f"sym_change: {symbol} {quantity} {price}")
         if not symbol in Balance.positionMap:
@@ -347,9 +347,9 @@ class Balance:
 
         pos = Balance.get_position(symbol)
         logger.info(f" pos.position: { pos.position}")
-        
+
         msg = {"type": "POSITION", "symbol" : symbol , "position" : float(pos.position) + float(quantity), "avgCost": price}
-        
+
         await Balance.update(symbol,msg)
         if Balance.ws:
             ser = json.dumps(msg)
@@ -365,14 +365,14 @@ class Balance:
             Balance.cash_usd = float(value.value)
             if Balance.ws:
                 await Balance.ws.broadcast({"type":"props", "path": "account.cash_usd", "value":Balance.cash_usd } )
-        
+
         if value.tag == "CashBalance" and value.currency == "EUR":
             Balance.cash_eur = float(value.value)
             if Balance.ws:
                 await Balance.ws.broadcast({"type":"props", "path": "account.cash_eur", "value":Balance.cash_eur } )
-    
+
     async def onUSDChanged():
-        logger.info(f"propagate cash_usd {Balance.cash_usd}") 
+        logger.info(f"propagate cash_usd {Balance.cash_usd}")
 
         await Balance.props.renderPage.send({"type":"props", "path": "account.cash_usd", "value":Balance.cash_usd } )
 
@@ -394,7 +394,7 @@ if __name__ =="__main__":
         await Balance.bootstrap()
 
         logger.info(Balance.to_dict())
-    
+
         while True:
             await asyncio.sleep(1)
 

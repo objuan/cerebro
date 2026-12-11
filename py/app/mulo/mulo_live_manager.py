@@ -60,8 +60,8 @@ logging.getLogger("urllib3.connectionpool").setLevel(logging.WARNING)
 logging.getLogger("websockets").setLevel(logging.WARNING)
 logging.getLogger("ib_insync").setLevel(logging.WARNING)
 
-run_mode = config["live_service"].get("mode","sym") 
-start_scan =  config["live_service"].get("start_scan","live") 
+run_mode = config["live_service"].get("mode","sym")
+start_scan =  config["live_service"].get("start_scan","live")
 
 '''
 if use_display:
@@ -100,7 +100,7 @@ class LiveScanner:
         # filter on blacklist
         mask = df_symbols["symbol"].apply(lambda s: not self.fetcher.is_in_blacklist(s))
         df_symbols = df_symbols[mask]
-        
+
         logger.info(f"updateLive BLACKED #{len(df_symbols)}")
 
         #df = df_symbols
@@ -110,17 +110,17 @@ class LiveScanner:
              df_symbols= df_symbols [:self.max_symbols]
 
         '''
-        #add white list 
-        white = self.fetcher.get_day_white_list()    
+        #add white list
+        white = self.fetcher.get_day_white_list()
         for symbol in white:
             contract = Stock(symbol, "SMART", 'USD')
             self.ib.qualifyContracts(contract)
 
             logger.info(f"ADD WATCH {symbol} {contract}")
-            
+
             df_symbols.loc[len(df_symbols)] = [symbol, contract.conId,contract.primaryExchange]
         '''
-        
+
         logger.info(f"PROCESS  max:{self.max_symbols} \n{df_symbols}")
         logger.info(f"ACTUAL {self.actual_df}")
 
@@ -142,9 +142,9 @@ class LiveScanner:
                     #if self.discard_rule =="IMMEDIATE":
                     #if  fetcher.is_in_blacklist(s):
                         to_remove.append(s)
-                    
+
                 logger.info(f"TO  REMOVED {to_remove}")
-                    
+
                 delta_new = df_symbols[~df_symbols["symbol"].isin(self.actual_df["symbol"])]
 
                 logger.info(f"NEW ADDED {delta_new}")
@@ -155,9 +155,9 @@ class LiveScanner:
                         ].reset_index(drop=True)
 
                 self.actual_df = pd.concat([self.actual_df, delta_new], ignore_index=True)
-                
+
                 logger.info(f"NEW LIST  {self.actual_df }")
-                
+
                 #in append
                 len(delta_new["symbol"].to_list())>0 or len(to_remove) >0
 
@@ -167,7 +167,7 @@ class LiveScanner:
         self.symbol_to_conid_map = self.actual_df.set_index("symbol")["conidex"].to_dict()
         return changed
 
-   
+
 #####################################
 
 class LiveManager:
@@ -198,12 +198,12 @@ class LiveManager:
                 database="binance",
                 autocommit=True
             )
-        
+
         self.ws_manager=ws_manager
         #print(self.config)
         self.live_max_symbols =   config["live_service"]["live_max_symbols"]
         self.feed_max_symbols =   config["live_service"]["feed_max_symbols"]
-        self.run_mode = config["live_service"].get("mode","sym") 
+        self.run_mode = config["live_service"].get("mode","sym")
 
         self.scanner_map = {}
 
@@ -223,14 +223,14 @@ class LiveManager:
         self.sym_speed = float(1)
 
         self.fetcher.reset_day_symbol()
-  
-    
+
+
         def onError( reqId, errorCode, errorString, contract):
             if errorCode == 162:
                 contract = contract or self.reqId2contract.get(reqId)
 
                 logger.debug(f"LIVE cancelled (reqId={reqId} {errorString} c:{contract})")
-                
+
                 if contract and contract.symbol in self.tickers:
                     self.tickers[contract.symbol].cancelled = False
 
@@ -241,8 +241,8 @@ class LiveManager:
                 Error 10168, reqId 4: Requested market data is not subscribed. Delayed market data is not enabled., contract: Stock(conId=822082077, symbol='TCGL', exchange='SMART', primaryExchange='AMEX', currency='USD', localSymbol='TCGL', tradingClass='TCGL')
                 :param contract: Description
                 '''
-                       
-                logger.error(f"DISCARD {contract.symbol} 10168")    
+
+                logger.error(f"DISCARD {contract.symbol} 10168")
 
                 self.fetcher.add_blacklist(contract.symbol,f"{10168} {errorString}")
 
@@ -250,7 +250,7 @@ class LiveManager:
                 logger.error(f"{errorCode} reqId={reqId}: {errorString}")
                 part = errorString.split("market data is available.", 1)[1].strip()
                 symbol = part.split()[0]
-                logger.error(f"DISCARD {symbol} 10089")    
+                logger.error(f"DISCARD {symbol} 10089")
                 self.fetcher.add_blacklist(symbol,f"{10089} {errorString}")
             elif errorCode == 2104:
                 logger.warning(f"reqId={reqId}: {errorString}")
@@ -261,14 +261,14 @@ class LiveManager:
 
     def getTicker(self,symbol)-> Ticker:
          return self.tickers[symbol]
-    
+
     def ordered_tickers(self):
            return sorted(
             (t for t in self.tickers.values() if t.last != 0),
             key=lambda t: t.gain,
             reverse=True
         )
-            
+
     ################
 
     async def scanData(self, live: LiveScanner)-> bool:
@@ -284,13 +284,13 @@ class LiveManager:
         ret  = ret or await self.discard_last()
         return ret
 
-    # 
+    #
     '''
     def get_scanners(symbol):
         scanners_found = [
-            scanner.name 
-            for scanner in live.scanner_map.values() 
-            if scanner.actual_df is not None 
+            scanner.name
+            for scanner in live.scanner_map.values()
+            if scanner.actual_df is not None
             and "symbol" in scanner.actual_df.columns
             and symbol in scanner.actual_df["symbol"].values
         ]
@@ -312,9 +312,9 @@ class LiveManager:
             self.fetcher.del_day_symbol(symbol)
 
     async def discard_last(self)-> bool:
-        
+
         logger.info(f"========== DISCARD LAST ========== ")
-     
+
         if len(self.tickers) > self.feed_max_symbols:
 
             to_del_tickers = self.ordered_tickers()[ self.feed_max_symbols:]
@@ -333,7 +333,7 @@ class LiveManager:
 
                 #logger.info(f"..{o_tickers}")
                 to_remove = to_del_tickers#.values() # to_remove = o_tickers[self.max_symbols:]
-                
+
                 #symbols = [x.contract.symbol for x in to_remove]
                 symbols = [
                     x.symbol
@@ -345,19 +345,19 @@ class LiveManager:
                     )
                 ]
                 # check order
-             
+
 
                 logger.info(f"REMOVE LAST symbols {symbols}")
 
                 for symbol in symbols:
-                        
+
                         logger.info(f"REMOVE symbol {symbol}")
-                        
+
                         '''
                         self.actual_df = self.actual_df[
                             ~self.actual_df["symbol"].isin(symbols)
                             ].reset_index(drop=True)
-                        
+
                         '''
                         #exchange = "SMART"#symbol_map[symbol]
                         if not BINANCE_MODE:
@@ -372,8 +372,8 @@ class LiveManager:
                         if symbol in self.tickers:
                             del  self.tickers[symbol]
                             self.fetcher.del_day_symbol(symbol)
-                        
-                        
+
+
                # await self.manage_live([],symbols )
 
     ######################
@@ -404,13 +404,13 @@ class LiveManager:
         for symbol in symbols:
             self.fetcher._align_data(symbol,"1m")
         '''
-       
+
     def need_update(self,symbol):
         toupdate=True
         df = self.fetcher.get_df("SELECT * FROM ib_ohlc_history WHERE  SYMBOL = %s and timeframe ='1d' order by timestamp desc limit 1",(symbol,))
         if not df.empty:
             if df.iloc[0]["ds_updated_at"]:
-                
+
                 if isinstance(df.iloc[0]["ds_updated_at"], str):
                     last_date = datetime.fromisoformat( df.iloc[0]["ds_updated_at"])
                 else:
@@ -418,19 +418,19 @@ class LiveManager:
 
                 time_to_update_days = (datetime.now() - last_date).total_seconds()/(60*60*24)
 
-                logger.info(f"time to update {symbol} {time_to_update_days}")
+                #logger.info(f"time to update {symbol} {time_to_update_days}")
 
-                toupdate=time_to_update_days > 1 
+                toupdate=time_to_update_days > 1
             else:
                 toupdate=True
         return toupdate
-    
+
     async def align_symbols(self, symbols):
 
-        #TODO REMOVE    
+        #TODO REMOVE
         #if BINANCE_MODE:
         #    return
-        
+
         for symbol in symbols:
 
             #await self.fetcher._align_data(symbol, "1d")
@@ -442,7 +442,7 @@ class LiveManager:
                     dt_start = dt_end - timedelta(365)
                 else:
                     dt_start =  datetime.utcfromtimestamp(max_ts/1000)
-                
+
                 logger.info(f"1D dt_start {dt_start}")
 
                 if BINANCE_MODE:
@@ -471,7 +471,7 @@ class LiveManager:
 
                     df.set_index("Open time", inplace=True)
                     #logger.info(f"\n{df}")
-                    
+
                     #exit(0)
                     if not df.empty:
                         await self.fetcher.process_data("exchange",symbol, "1d", df,True)
@@ -489,7 +489,7 @@ class LiveManager:
                 #logger.info(f"df \n{df}")
                 if not df.empty:
                     await self.fetcher.process_data("exchange",symbol, "1d",df,True)
-                
+
         ###########
 
         #ret,data = await self.fetcher.align_data(symbols[0])
@@ -502,19 +502,19 @@ class LiveManager:
 
         sem = asyncio.Semaphore(20)
         #end = datetime.now(timezone.utc).strftime('%Y%m%d-%H:%M:%S')
-                                       
+
         async def task(symbol):
 
             async with sem:
                 return await self.fetcher.align_data_1m(symbol)
-            
+
         tasks = [task(s) for s in symbols]
 
         results = await asyncio.gather(*tasks)
 
-        # id 
-      
-        
+        # id
+
+
         for symbol, data in dict(results).items():
             logger.info(f"{symbol} #{len(data) if data is not None else 0}  ")
 
@@ -546,7 +546,7 @@ class LiveManager:
     # MANAGE live tickers
     ###
     async def manage_live(self, scan : LiveScanner, symbol_list_add, symbol_list_remove)-> bool:
-     
+
         logger.info(f"===== Manage_live n:{scan.name if scan else ''} add:{symbol_list_add} del: {symbol_list_remove} =======")
 
         if self.run_mode== "sym":
@@ -554,7 +554,7 @@ class LiveManager:
             for symbol in symbol_list_add:
                 symbols.append(symbol)
                 self.tickers[symbol] = Ticker()
-                self.tickers[symbol].time = datetime.now()   
+                self.tickers[symbol].time = datetime.now()
             await self.fetcher.on_update_live_symbols(symbols,False)
             return
 
@@ -599,7 +599,7 @@ class LiveManager:
                 '''
                 logger.info(f"NEW TICKER {symbol}")
 
-               
+
                 # Request market data for the contract
 
                 if use_yahoo:
@@ -607,7 +607,7 @@ class LiveManager:
                     #await ws_yahoo.subscribe(symbol)
                     #market_data={"symbol":symbol }
                 else:
-                    
+
                     if BINANCE_MODE:
                         contract=None
                         ticker = Ticker()
@@ -621,8 +621,8 @@ class LiveManager:
                         #logger.info(f"TICKER .. {ticker.symbol} {ticker.last_close}")
                         #if self.config["live_service"]["mode"] != "offline":
                         #    ticker.updateEvent += self.on_tick
-                        
-                        
+
+
                     else:
                         exchange = "SMART"#symbol_map[symbol]
                         contract = Stock(symbol, exchange, 'USD')
@@ -631,10 +631,10 @@ class LiveManager:
 
 
                         self.ib.qualifyContracts(contract)
-                    
+
                         #reqId = self.ib.client.getReqId()
                         #self.reqId2contract[reqId] = contract
-                
+
                         ticker = self.ib.reqMktData(contract, "", snapshot=False, regulatorySnapshot=False,mktDataOptions=[])#, reqId=reqId)
                         ticker.gain = 0
                         ticker.last = 0
@@ -651,7 +651,7 @@ class LiveManager:
                         ticker.is_live = True
                         if self.config["live_service"]["mode"] != "offline":
                             ticker.updateEvent += self.on_tick
-                    
+
                 self.tickers[symbol]  = ticker
                 self.ticker_contracts[symbol]  = contract
 
@@ -660,7 +660,7 @@ class LiveManager:
                 if scan:
                     self.fetcher.add_day_symbol(scan.name,symbol)
 
-       
+
         #####
 
         '''
@@ -671,11 +671,11 @@ class LiveManager:
             #    scan_list.remove(scan)
             #else:
             #    logger.error(f"not found in scan list !!!! ")
-        '''            
+        '''
         #logger.info(f"tickers {self.tickers}")
 
         ###
-        
+
         #offline_mode =  self.run_mode=="offline" #:#config["database"]["scanner"]["offline_mode"]
         symbols=[]
         for symbol, ticker  in self.tickers.items():
@@ -705,10 +705,10 @@ class LiveManager:
             del self.tickers[s]
             self.fetcher.del_day_symbol(symbol)
 
-                                  
+
         if len(to_add)>0 and self.ws_manager:
             await self.ws_manager.broadcast({"evt":"on_update_symbols"})
-        
+
     async def on_tick(self,ticker):
         #logger.info(f"on_tick {ticker}")
 
@@ -750,7 +750,7 @@ class LiveManager:
                 if symbol not in self.ticker_history:
                     self.ticker_history[symbol] = {}
 
-                history = self.ticker_history[symbol] 
+                history = self.ticker_history[symbol]
 
                 #self.ticker_history[symbol].append((ts, ticker.last, ticker.volume))
                 # Remove old entries older than 5 minutes
@@ -775,7 +775,8 @@ class LiveManager:
                         ticker.gain = ((ticker.last - ticker.last_close)/ ticker.last_close) * 100
                     else:
                         ticker.gain=0
-                    
+                    ticker.day_quotevolume=0
+
                 hls=None
                 if not math.isnan(ticker.gain):
 
@@ -784,9 +785,9 @@ class LiveManager:
                     hls = []
 
                     must_vol_mult = not (use_yahoo or BINANCE_MODE)
-           
+
                     for interval in intervals:
-                        
+
                         if interval not in history:
                             history[interval]= None
 
@@ -794,14 +795,14 @@ class LiveManager:
                         start_time = datetime.fromtimestamp(start).strftime("%H:%M:%S")
 
                         candle = history[interval]
-                        
- 
+
+
                         # ===== NUOVA CANDELA =====
                         if candle is None or candle["start"] != start:
                             if candle is not None:  # se esisteva, va inviata
                                 #logger.info("send")
                                 # send
-                                
+
                                 if BINANCE_MODE:
                                     volume = candle["volume"]
                                 else:
@@ -809,7 +810,7 @@ class LiveManager:
                                     volume = max(0,volume)
                                     if volume == day_volume:
                                         volume = 0
-                                
+
                                 data = {
                                     "m": "full",
                                     "s": symbol,
@@ -849,11 +850,11 @@ class LiveManager:
                             }
 
                             history[interval] = candle
-                            
+
                         # ===== AGGIORNA CANDELA CORRENTE =====
                         else:
                              # check ticker changed
-                            
+
                             if  BINANCE_MODE or ticker.last !=  candle["close"]:
                                 candle["high"] = max(candle["high"], ticker.last)
                                 candle["low"] = min(candle["low"], ticker.last)
@@ -883,7 +884,7 @@ class LiveManager:
                                         "day_qv" : ticker.day_quotevolume,
                                     }
 
-                            
+
                                 if self.ws_manager:
                                         #logger.info(f"NEW PARTIAL {data}")
                                         await self.ws_manager.broadcast(data)
@@ -891,7 +892,7 @@ class LiveManager:
                         remaining = interval - (ts % interval)
                         time_str = f"{int(remaining // 60)}:{int(remaining % 60):02d}"
 
-                        
+
                         pack = (
                             f"o:{candle['open']:.2f} "
                             f"h:{candle['high']:.2f} "
@@ -905,26 +906,26 @@ class LiveManager:
 
                         hls.append(pack)
 
-                  
+
 
                 data = sanitize(data)
                 #data.append({"symbol": symbol, "last": ticker.last, "bid": ticker.bid, "ask": ticker.ask, "low": ticker.low, "high": ticker.high, "volume": ticker.volume*100, "ts": ticker.time.timestamp()})
-                
+
                 if self.on_display and hls:
                     table.add_row(symbol, f"{ticker.last:.6f}", f"{ticker.ask:.6f}", f"{ticker.bid:.6f}",
-                                   f"{ticker.last_close:.6f}", f"{ticker.gain:.1f}%",hls[0], hls[1], hls[2], hls[3])           
+                                   f"{ticker.last_close:.6f}", f"{ticker.gain:.1f}%",hls[0], hls[1], hls[2], hls[3])
                     #live_display.update(table)
-          
-    async def binance_tick_tickers(self):   
+
+    async def binance_tick_tickers(self):
         while True:
                     try:
                         await self.scheduler.tick()
                     except:
                         logger.error("ERR", exc_info=True)
                     await asyncio.sleep(0.1)
-     
+
     async def ib_tick_tickers(self):
-           
+
         while True:
                     try:
                         #ts = _time.time()
@@ -948,7 +949,7 @@ class LiveManager:
                     except:
                         logger.error("ERR", exc_info=True)
                     await asyncio.sleep(0.1)
-    
+
 
     async def yahoo_tick_tickers(self):
                 pass
@@ -957,21 +958,21 @@ class LiveManager:
                     #print("Received message from YAHOO:", message)
                     t = Ticker(last= message["price"], volume= int(message["day_volume"]), time=int(message["time"]), ask=0, bid=0 )
                     await self.add_ticker(message["id"],t)
-                
+
                 await  ws_yahoo.listen(message_handler)
                 '''
-               
+
     #########################
     def setSymTime(self,time):
         logger.info(f"SET SYM TIME TO {time}")
         self.sym_start_time = time
-        self.sym_current_time = int(_time.time())  
-    
+        self.sym_current_time = int(_time.time())
+
     def setSymSpeed(self,speed):
         logger.info(f"SET SYM SPEED TO {speed}")
-        self.sym_current_time = int(_time.time())  
+        self.sym_current_time = int(_time.time())
         self.sym_speed = min(10,max(0,speed))
-      
+
     async def sym_tick_tickers(self):
                 #boot
                 self.sym_start_time= 0
@@ -987,22 +988,22 @@ class LiveManager:
                         print(df)
                         if len(df)>0 and df.iloc[0]["min"]!=None:
                             ts_start =  int(df.iloc[0]["min"] )
-                            logger.info(f"SYMBOL TICKER BOOT {symbol} from {datetime.fromtimestamp(ts_start/1000)}") 
+                            logger.info(f"SYMBOL TICKER BOOT {symbol} from {datetime.fromtimestamp(ts_start/1000)}")
                             #last_time[symbol] =ts_start
                             self.sym_start_time = max(self.sym_start_time,ts_start)
 
-                logger.info(f"SYM TIME  BEGIN AT  {datetime.fromtimestamp(self.sym_start_time/1000).strftime('%Y-%m-%d %H:%M:%S')}") 
+                logger.info(f"SYM TIME  BEGIN AT  {datetime.fromtimestamp(self.sym_start_time/1000).strftime('%Y-%m-%d %H:%M:%S')}")
 
                 for symbol,ticker in self.tickers.items():
                     ticker.last_close = await self.fetcher.last_close(symbol,datetime.fromtimestamp(self.sym_start_time/1000))
-                    ticker.gain = 0    
+                    ticker.gain = 0
                     ticker.volume=0
                     ticker.last = 0
                     ticker.symbol = symbol
                     ticker.last_tick_time = {}
                     logger.info(f"Start sym ticker {ticker} last_close{ticker.last_close}")
 
-                self.sym_current_time = int(_time.time())    
+                self.sym_current_time = int(_time.time())
 
                 if use_display:
                     table = Table("Symbol", "Last", "Ask", "Bid","Last Close", "Gain","10s OHLC", "30s OHLC", "1m OHLC", "5m OHLC", title="LIVE TICKERS")
@@ -1013,14 +1014,14 @@ class LiveManager:
                 while True:
                     try:
                         delta = int(_time.time())  -self.sym_current_time
-                        delta = self.sym_speed * delta 
-                        
+                        delta = self.sym_speed * delta
+
                         self.sym_time = int((self.sym_start_time + delta*1000) / 1000)
 
-                        #logger.info(f"SYMBOL TICKER CHECK DELTA {delta} {self.sym_time}")   
-                        
+                        #logger.info(f"SYMBOL TICKER CHECK DELTA {delta} {self.sym_time}")
+
                         for symbol,ticker in self.tickers.items():
-                            
+
                             ts_check = self.sym_time
                             hls = ["","","","",""]
                             i=-1
@@ -1037,15 +1038,15 @@ class LiveManager:
                                 last_tick_time = ticker.last_tick_time[interval]
 
                                 if last_tick_time != start_time:
-                                    
+
 
                                     ticker.last_tick_time[interval]=start_time
-                                    
+
                                     remaining = interval - (ts % interval)
                                     time_str = f"{int(remaining // 60)}:{int(remaining % 60):02d}"
 
-                                    #logger.info(f".. {symbol} {start} interval {interval}   ts {ts}")   
-                                    
+                                    #logger.info(f".. {symbol} {start} interval {interval}   ts {ts}")
+
                                     #logger.info(f"..{ts_check} {symbol} {interval}")
 
                                     #self.conn. df = pd.read_sql_query(query, conn, params=params)
@@ -1053,7 +1054,7 @@ class LiveManager:
                                                         self.conn)
                                     #df = self.fetcher.get_df(f"SELECT * FROM ib_ohlc_history WHERE timeframe='{TF_SEC_TO_DESC[interval]}' and symbol='{symbol}' and timestamp<={ts*1000} ORDER BY timestamp DESC LIMIT 1")
                                     if len(df)>0:
-                                        
+
                                         row = df.iloc[0]
                                         ts = datetime.fromtimestamp(row["timestamp"]/1000)
 
@@ -1072,23 +1073,23 @@ class LiveManager:
                                             ticker.volume=  base_volume
                                             ticker.time=ts
                                             ticker.ask=0
-                                            ticker.bid=0 
+                                            ticker.bid=0
                                             if self.run_mode !="sym":
                                                 ticker.gain = ((ticker.last - ticker.last_close)/ ticker.last_close) * 100
-                                        
-                                        #logger.info(f"{row}")   
-                                    
+
+                                        #logger.info(f"{row}")
+
                                         try:
-                                            data = {"m":"full", "s":symbol, "tf":interval,  "o":float(row['open']),"c":float(row['close']),"h":float(row['high']),"l":float(row['low']), 
+                                            data = {"m":"full", "s":symbol, "tf":interval,  "o":float(row['open']),"c":float(row['close']),"h":float(row['high']),"l":float(row['low']),
                                                     "v":base_volume, "ts":int(start)*1000, "dts":start_time  }
-                                    
-                                        
+
+
                                             pack = f"o:{row['open']:.2f} h:{row['high']:.2f} l:{row['low']:.2f} c:{row['close']:.2f} v:{base_volume:.0f} ({start_time}, {time_str})"
                                             hls[i] = pack
                                         except:
-                                            logger.error(f"{row} {base_volume}")   
+                                            logger.error(f"{row} {base_volume}")
                                         ##await add_ticker(symbol,t)
-                                        
+
                                         key = symbol+str(interval)
 
                                         if key in self.live_send_key:
@@ -1109,23 +1110,23 @@ class LiveManager:
                                                 await self.ws_manager.broadcast(data)
 
                                         #data = sanitize(data)
-                                    
-                                    
+
+
                             if table:
-                               
-                                table.add_row(symbol, f"{ticker.last:.6f}", 
+
+                                table.add_row(symbol, f"{ticker.last:.6f}",
                                         datetime.fromtimestamp(self.sym_time).strftime('%Y-%m-%d %H:%M:%S'),
                                         hls[0], hls[1], hls[2], hls[3])
 
                             if use_display:
                                 live_display.update(table)
-              
+
                     except:
                         logger.error("ERR", exc_info=True)
                     await asyncio.sleep(1)
 
 
-    async def start_batch(self): 
+    async def start_batch(self):
         logger.info(f"LIVE mode {self.run_mode}")
 
         if self.run_mode != "sym":
@@ -1141,15 +1142,15 @@ class LiveManager:
             _tick_tickers = asyncio.create_task(self.sym_tick_tickers())
 
         return _tick_tickers
-    
+
     ###########
 
     async def bootstrap(self,start_scan):
         if start_scan=="debug":
-           
-            symbols =  self.config["live_service"]["debug_symbols"]   
+
+            symbols =  self.config["live_service"]["debug_symbols"]
             filter = str(symbols)[1:-1]
-            df_symbols = self.fetcher.get_df(f"SELECT symbol,ib_conid as conidex , exchange as listing_exchange FROM STOCKS where symbol in ({filter})")   
+            df_symbols = self.fetcher.get_df(f"SELECT symbol,ib_conid as conidex , exchange as listing_exchange FROM STOCKS where symbol in ({filter})")
             for symbol in symbols:
                 await self.fetcher._align_data(symbol,"1m")
 
@@ -1162,7 +1163,7 @@ class LiveManager:
                 '''
                 df = self.fetcher.get_df("""SELECT * FROM ib_scanner
                     WHERE ts_exec = (
-                        SELECT MAX(ts_exec) FROM ib_scanner where mode ="TOP_PERC_GAIN" 
+                        SELECT MAX(ts_exec) FROM ib_scanner where mode ="TOP_PERC_GAIN"
                     )
                     ORDER BY pos ASC""")
                 '''
@@ -1180,7 +1181,7 @@ class LiveManager:
                     filter = str(symbols)[1:-1]
 
                     df_symbols =self.fetcher.get_df(f"SELECT symbol,ib_conid as conidex , exchange as listing_exchange FROM STOCKS where symbol in ({filter})")
-                    
+
 
                     await self.manage_live(None,symbols , [])
 
@@ -1196,19 +1197,19 @@ class LiveManager:
                         await self.updateLive(df_symbols )
                     '''
                         #logger.info(f"SYMBOLS {df_symbols}")
-                   
+
                 else:
                     logger.error("COULD NOT FOUND SCANNER LAST")
             else:
                 # LIVE
-    
+
                 #self.candle_updater = MuloCandleUpdater(self.ib,config,self.fetcher)
                 #self.candle_updater.start()
 
                 if BINANCE_MODE:
 
                     self.fetcher.reset_day_symbols()
-                     
+
                     async def onReceive(symbol,time, price,volume, volume_acc,day_volume, day_quotevolume,gain_24_perc,inQueue):
                         if inQueue>=10:
                             logger.warning(f"Queue {inQueue}")
@@ -1223,11 +1224,11 @@ class LiveManager:
                             ticker.day_volume = day_volume
                             ticker.day_quotevolume = day_quotevolume
                             #logger.info(f"{symbol} → {price:.2f} v: {volume} time : {time}")
-                           
+
                             await self.add_ticker(symbol,ticker,None)
                         else:
                             logger.warning(f"Ticker not found {symbol}")
-                        
+
                     await self.b_streamer.start(onReceive)
 
                 if not BINANCE_MODE:
@@ -1252,7 +1253,7 @@ class LiveManager:
 
                 # Itero su tutti tranne l'ultimo
                 for name, scan in items[:-1]:
-                 
+
                     #print(name,data["merge_weight"])
 
                     if scan.merge_weight .endswith("%"):
@@ -1270,15 +1271,15 @@ class LiveManager:
                 logger.info(f"scanner_map { self.scanner_map}")
 
                 for name,scan in self.scanner_map.items():
-                   
+
                     logger.info(f"START {name} ")
-                    
+
                     await self.scanData(scan)
 
                 if self.ws_manager:
                     await self.ws_manager.broadcast({"evt":"on_update_symbols"})
                 #await self.scanner(df_symbols )
-        
+
                 ### run scheduler
 
                 async def on_scan(scan):
@@ -1291,7 +1292,7 @@ class LiveManager:
                         logger.error("Error", exc_info=True)
 
                 for name,scan in self.scanner_map.items():
-                    
+
                     self.scheduler.schedule_every(int(scan.config["update_time"]),on_scan,scan)
 
 

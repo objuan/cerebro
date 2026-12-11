@@ -1,7 +1,7 @@
 import asyncio
 import sys
-if __name__ =="__main__":
-    sys.argv.append("BINANCE")
+#if __name__ =="__main__":
+    #sys.argv.append("BINANCE")
 from contextlib import asynccontextmanager
 import json
 import sqlite3
@@ -37,7 +37,7 @@ util.startLoop()  # uncomment this line when in a notebook
 import sys, os
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 
-from config import DB_FILE,CONFIG_FILE,TF_SEC_TO_DESC,BINANCE_MODE
+from config import CONFIG_FILE,TF_SEC_TO_DESC,BINANCE_MODE#DB_FILE
 from market import *
 from utils import datetime_to_unix_ms,sanitize,floor_ts, convert_json,AsyncScheduler
 from company_loaders import *
@@ -84,8 +84,8 @@ logging.getLogger("urllib3.connectionpool").setLevel(logging.WARNING)
 logging.getLogger("websockets").setLevel(logging.WARNING)
 logging.getLogger("ib_insync").setLevel(logging.WARNING)
 
-run_mode = config["live_service"].get("mode","sym") 
-start_scan =  config["live_service"].get("start_scan","live") 
+run_mode = config["live_service"].get("mode","sym")
+start_scan =  config["live_service"].get("start_scan","live")
 
 if use_display:
     cmd_console = Console()
@@ -130,8 +130,8 @@ sym_time = None
 
 ########################################################################
 
-fetcher = MuloJob(DB_FILE,config)
-ms = MarketService(config)    
+fetcher = MuloJob("",config)
+ms = MarketService(config)
 
 live = None
 
@@ -147,7 +147,7 @@ async def get_tickers():
     list =  [
             {
                 "symbol": x.symbol,
-                "last": getattr(x, "last", None), 
+                "last": getattr(x, "last", None),
                 "last_volume": getattr(x, "volume", None),
             }
             for x in live.ordered_tickers()]
@@ -177,19 +177,19 @@ async def get_tickers_info():
         response_data = []
         for x in tickers:
             # Troviamo i nomi degli scanner che contengono questo simbolo
-            # Assumiamo che il controllo avvenga su 'actual_df' (se è un DataFrame) 
+            # Assumiamo che il controllo avvenga su 'actual_df' (se è un DataFrame)
             # o su 'symbol_map' (se è un dizionario/lista)
             scanners_found = [
-                scanner.name 
-                for scanner in live.scanner_map.values() 
-                if scanner.actual_df is not None 
+                scanner.name
+                for scanner in live.scanner_map.values()
+                if scanner.actual_df is not None
                 and "symbol" in scanner.actual_df.columns
                 and x.symbol in scanner.actual_df["symbol"].values
             ]
 
             response_data.append({
                 "symbol": x.symbol,
-                "last": safe_float(getattr(x, "last", None)), 
+                "last": safe_float(getattr(x, "last", None)),
                 "last_volume": safe_float(getattr(x, "volume", None)),
                 "scan": scanners_found  # Restituisce una lista di nomi, es: ["GAP_UP", "HIGH_VOL"]
             })
@@ -214,7 +214,7 @@ async def favicon():
 async def add_to_black(mode,symbol):
     await live.add_to_black(mode,symbol)
     return {"status": "ok"}
-    
+
 @app.get("/admin/add_to_watch")
 async def add_to_watch(name,type,symbol):
    fetcher.add_watch(name,type,symbol)
@@ -277,7 +277,7 @@ async def ws_tickers(ws: WebSocket):
                 logger.error("Invalid JSON message")
     except WebSocketDisconnect:
         ws_manager.disconnect(ws)
-    
+
 
 async def main():
 
@@ -288,20 +288,20 @@ async def main():
     else:
         logger.info("               IBROKER MULE TICKERS V1.0")
     logger.info("=================================================")
-    logger.info(f"RUN MODE {run_mode}")   
+    logger.info(f"RUN MODE {run_mode}")
 
     util.startLoop()   # 🔑 IMPORTANTISSIMO
 
     if False:
         await live.scanData("TOP_PERC_GAIN")
 
-        await asyncio.sleep(10) 
+        await asyncio.sleep(10)
 
         await live.scanData("MOST_ACTIVE")
-    
+
     try:
             if BINANCE_MODE:
-                
+
                 b_client = Client()
                 scanner = BinanceScanner(b_client,config,ms)
 
@@ -314,9 +314,9 @@ async def main():
                         #if config["live_service"]["mode"] != "offline":
                         try:
                             live_mode = config["general"]["live_mode"] == True
-                            port=config["general"]["ib_port_live"] if live_mode else config["general"]["ib_port_paper"]  
+                            port=config["general"]["ib_port_live"] if live_mode else config["general"]["ib_port_paper"]
 
-                            logger.info(f"live_mode:{live_mode} Connecting to IB on port {port} with clientId {config['live_service']['ib_client']}") 
+                            logger.info(f"live_mode:{live_mode} Connecting to IB on port {port} with clientId {config['live_service']['ib_client']}")
 
                             if not BINANCE_MODE:
                                 ib.connect('127.0.0.1', port, clientId=config["live_service"]["ib_client"])
@@ -326,7 +326,7 @@ async def main():
                                 logger.error("IB NOT FOUND !!!!", exc_info=True)
 
                         #OrderManager(config,ib)
-                    
+
                         scanner = Scanner(ib,config,fetcher,ms)
 
                         def on_display(table):
@@ -351,8 +351,8 @@ async def main():
                 live_display.start()
 
             u_config = uvicorn.Config(
-                app=app, 
-                host="0.0.0.0", 
+                app=app,
+                host="0.0.0.0",
                 port=3000 if not BINANCE_MODE else 4000,
                 log_level="info",
                 #access_log=False
@@ -360,9 +360,9 @@ async def main():
             server = uvicorn.Server(u_config)
 
             _server_task = asyncio.create_task(server.serve())
-          
+
             await live.bootstrap(start_scan)
-    
+
             _tick_tickers = await live.start_batch()
 
             #_tick_orders = asyncio.create_task(OrderManager.batch())
@@ -382,7 +382,7 @@ async def main():
             logger.error("ERROR", exc_info=True)
             if use_display:
                 live_display.stop()
-        
+
             if run_mode!= "sym":
                 print("Disconnecting from TWS...")
                 ib.disconnect()
@@ -391,12 +391,12 @@ async def main():
 
     logger.info("DONE")
 
-    
+
 if __name__ =="__main__":
 
     #############
     # Rotazione: max 5 MB, tieni 5 backup
-  
+
     # Console
     file_handler = RotatingFileHandler(
             LOG_FILE,
@@ -413,6 +413,5 @@ if __name__ =="__main__":
     console_handler.setFormatter(formatter)
     logger.addHandler(file_handler)
     logger.addHandler(console_handler)
-    
+
     asyncio.run(main())
-   

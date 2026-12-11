@@ -73,11 +73,13 @@ class MuloLiveClient:
 
         if BINANCE_MODE:
             self.market = None
+            mode = self.config["markets"]["BINANCE"]["MODE"]
+            self.event_table = self.config["markets"]["BINANCE"][mode]["event_table"]
         else:
             self.market = MarketService(config).getMarket("AUTO")
+            mode = self.config["markets"]["USA"]["MODE"]
+            self.event_table = self.config["markets"]["USA"]["event_table"]
 
-        mode = self.config["markets"]["BINANCE"]["MODE"]
-        self.event_table = self.config["markets"]["BINANCE"][mode]["event_table"]
         logger.info(f"EVENTs TABLE {self.event_table}")
 
         self.execute(f"""
